@@ -33,9 +33,7 @@ public enum Reader {
             func enqueue(_ url: URL) {
                 group.addTask {
                     try Task.checkCancellation()
-                    guard !["part", "crdownload", "download", "icloud"].contains(url.pathExtension.lowercased()),
-                          (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus != .notDownloaded,
-                          let stamp = fingerprint(url) else { return nil }
+                    guard let stamp = eligibleStamp(url) else { return nil }
                     if let cached = previous[url.lastPathComponent], cached.stamp == stamp { return cached }
                     let (proposal, text) = autoreleasepool { classify(url, stamp: stamp) }
                     let result = try await model.refine(proposal, text: text)
@@ -57,6 +55,17 @@ public enum Reader {
         request.recognitionLevel = .accurate
         try? VNImageRequestHandler(cgImage: image).perform([request])
         return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n") ?? ""
+    }
+
+    /// The files that may safely be read or offered for filing.  Keep this at
+    /// the reader boundary so folder watching and scanning agree about what an
+    /// arrival is.
+    static func eligibleStamp(_ url: URL) -> Stamp? {
+        guard !url.lastPathComponent.hasPrefix("."),
+              !["part", "crdownload", "download", "icloud"].contains(url.pathExtension.lowercased()),
+              (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus != .notDownloaded,
+              let stamp = fingerprint(url) else { return nil }
+        return stamp
     }
 
     static func classify(_ url: URL, stamp: Stamp) -> (Proposal, String) {
@@ -102,6 +111,23 @@ public enum Reader {
             let cleaned = String(title.prefix(80)).components(separatedBy: CharacterSet(charactersIn: "/:\\").union(.controlCharacters)).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " .#"))
             if !cleaned.isEmpty && cleaned.utf8.count < 190 { name = cleaned + "." + url.pathExtension; reason += " Name from the first readable line." }
         }
-        return (Proposal(original: url.lastPathComponent, name: name, shelf: shelf, reason: reason, stamp: stamp), String(text.prefix(3600)))
+        let confident = matches.count == 1 && clearlyLabeled(title: title ?? "", text: text, shelf: shelf)
+        return (Proposal(original: url.lastPathComponent, name: name, shelf: shelf, reason: reason, stamp: stamp, isAutoFileCandidate: confident), String(text.prefix(3600)))
+    }
+
+    private static func clearlyLabeled(title: String, text: String, shelf: Shelf) -> Bool {
+        let heading: String
+        let detail: String
+        switch shelf {
+        case .finance:
+            heading = #"^(invoice|receipt|bank statement)\b"#
+            detail = #"(?im)^\s*(?:total|amount due|balance)\s*[: ]\s*[$€£₹]?\s*\d"#
+        case .travel:
+            heading = #"^(boarding pass|hotel reservation|flight itinerary)\b"#
+            detail = #"(?im)^\s*(?:flight|booking|confirmation|reservation)\s*(?:number|code|ref|#|:)\s*[: ]?\s*[A-Z0-9-]{3,}\b"#
+        default: return false
+        }
+        return title.range(of: heading, options: [.regularExpression, .caseInsensitive]) != nil
+            && text.range(of: detail, options: .regularExpression) != nil
     }
 }

@@ -22,15 +22,22 @@ public struct Stamp: Codable, Equatable, Sendable {
 public struct Proposal: Codable, Identifiable, Sendable {
     public var id: String { original }
     public let original: String
-    public var name: String
-    public var shelf: Shelf
+    public var name: String {
+        didSet { if name != oldValue { isAutoFileCandidate = false } }
+    }
+    public var shelf: Shelf {
+        didSet { if shelf != oldValue { isAutoFileCandidate = false } }
+    }
     public let reason: String
     public let stamp: Stamp
-    public init(original: String, name: String, shelf: Shelf, reason: String, stamp: Stamp) {
+    public private(set) var isAutoFileCandidate = false
+    private enum CodingKeys: String, CodingKey { case original, name, shelf, reason, stamp }
+    public init(original: String, name: String, shelf: Shelf, reason: String, stamp: Stamp, isAutoFileCandidate: Bool = false) {
         self.original = original
         self.name = name
         self.shelf = shelf
         self.reason = reason
+        self.isAutoFileCandidate = isAutoFileCandidate
         self.stamp = stamp
     }
 }
