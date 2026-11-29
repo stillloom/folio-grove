@@ -1,0 +1,44 @@
+Sources/GroveCore/Proposal.swift
+  s_45175c94cc173c::t_3dc7a896035882 25-30
+  s_45175c94cc173c::t_59258256e2e26c 33-35,40
+Sources/GroveReader/Reader.swift
+  s_45175c94cc173c::t_0289ab8a7d7b15 36,60-68
+  s_45175c94cc173c::t_1f87c2c2a1e679 69-70
+  s_72b4dc1f3bbaff::t_3468dae2603bac 114-131
+Tests/GroveTests/GroveTests.swift
+  s_45175c94cc173c::t_3dc7a896035882 36,44-68
+  s_45175c94cc173c::t_cc2f828f2eed55 35,37-43,69-70
+Sources/GroveReader/FolderWatch.swift
+  s_45175c94cc173c::t_21f1876c744439 17-18,32,34,44,46,61-65,68
+  s_45175c94cc173c::t_0289ab8a7d7b15 1-16,19-31,33,35-43,45,47-60,66-67,69-81
+Tests/GroveTests/FolderWatchTests.swift
+  s_45175c94cc173c::t_33390e591b2ff1 1-118
+Sources/GroveCore/Library.swift
+  s_45175c94cc173c::t_08ac58e46e7a8a 8-9,63,65-67,69
+Sources/GroveReader/LocalModel.swift
+  s_45175c94cc173c::t_13ce84520ea9e1 46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "71c16342c1634fbfd766676bf2052754211c47f8",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    },
+    "s_72b4dc1f3bbaff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a228c9-7425-7e53-ba6c-69e59a7f46c4",
+        "model": "unknown"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
