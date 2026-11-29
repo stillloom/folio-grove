@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Measure Folio Grove's real local Kev scan path from archived sources.
+
+This is deliberately a test-only harness.  It archives each requested ref into
+a fresh /tmp directory, adds a disposable XCTest driver, and runs optimized
+tests there.  It never modifies the checkout or a historical revision.
+
+Usage:
+  scripts/scan-performance REF_A REF_B [PAIRS]
+
+The sides are alternated A/B then B/A on successive pairs.  Each invocation
+uses an OCR PNG and requires the already-running 127.0.0.1:8009 Kev service.
+"""
+
+import json
+import os
+import pathlib
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+def archive(ref, folder):
+    commit = subprocess.check_output(["git", "-C", ROOT, "rev-parse", "--verify", ref + "^{commit}"], text=True).strip()
+    folder.mkdir()
+    tar = subprocess.check_output(["git", "-C", ROOT, "archive", commit])
+    subprocess.run(["tar", "-x", "-C", folder], input=tar, check=True)
+    tests = folder / "Tests" / "GroveTests"
+    tests.mkdir(parents=True, exist_ok=True)
+    reader = (folder / "Sources" / "GroveReader" / "Reader.swift").read_text()
+    if "ScanSession" not in reader:
+        raise RuntimeError(f"{ref} predates ScanSession; it supports only a separate cold-only comparison.")
+    shutil.copy2(ROOT / "Tests" / "GroveTests" / "ScanPerformanceHarness.swift", tests)
+    return {"ref": ref, "commit": commit, "source": folder, "rows": []}
+
+def run_side(side):
+    output = side["source"] / "scan-result.json"
+    output.unlink(missing_ok=True)
+    env = os.environ | {"GROVE_SCAN_PERF_RESULT": str(output), "GROVE_SCAN_PERF_COMMIT": side["commit"]}
+    command = [str(ROOT / "scripts" / "toolchain"), "swift", "test", "--package-path", str(side["source"]), "-c", "release", "--filter", "ScanPerformanceHarness/testScanPerformance"]
+    finished = subprocess.run(command, cwd=ROOT, env=env, text=True, capture_output=True)
+    if finished.returncode:
+        raise RuntimeError("scan harness failed for " + side["commit"] + "\n" + finished.stdout[-4000:] + finished.stderr[-4000:])
+    if not output.is_file():
+        raise RuntimeError("scan harness passed without writing a fresh result for " + side["commit"])
+    row = json.loads(output.read_text())
+    row["order"] = len(side["rows"]) + 1
+    side["rows"].append(row)
+
+def summary(rows, key):
+    values = [r[key] for r in rows if r.get(key) is not None]
+    return None if not values else {"n": len(values), "median_ms": round(statistics.median(values), 3), "min_ms": round(min(values), 3), "max_ms": round(max(values), 3)}
+
+def main():
+    if len(sys.argv) not in (3, 4):
+        raise SystemExit(__doc__)
+    pairs = int(sys.argv[3]) if len(sys.argv) == 4 else 5
+    if pairs < 5:
+        raise SystemExit("PAIRS must be at least 5")
+    probe = subprocess.run(["curl", "--fail", "--silent", "--max-time", "3", "http://127.0.0.1:8009/v1/models"], capture_output=True)
+    if probe.returncode or b"kev-latest" not in probe.stdout:
+        raise SystemExit("Start the local Kev service before running this benchmark.")
+    with tempfile.TemporaryDirectory(prefix="grove-scan-perf-") as temporary:
+        sides = [archive(ref, pathlib.Path(temporary) / str(i)) for i, ref in enumerate(sys.argv[1:3])]
+        for pair in range(pairs):
+            for side in (sides if pair % 2 == 0 else reversed(sides)):
+                run_side(side)
+
+    measurements = []
+    for side in sides:
+        rows = side["rows"]
+        measurements.append({
+            "ref": side["ref"], "commit": side["commit"], "trials": rows,
+            "cold": summary(rows, "cold_ms"),
+            "warm": summary(rows, "warm_ms"),
+            "switch_kev": summary(rows, "switch_kev_ms"),
+        })
+    uptime = subprocess.check_output(["uptime"], text=True).strip()
+    print(json.dumps({"host_uptime": uptime, "pairs": pairs, "sides": measurements}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

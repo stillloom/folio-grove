@@ -251,6 +251,16 @@ final class GroveTests: XCTestCase {
         XCTAssertEqual(warmEntry.proposal.name, coldEntry.proposal.name)
         XCTAssertEqual(warmEntry.proposal.shelf, coldEntry.proposal.shelf)
 
+        // Give the two stages distinct names so rerunning extraction and blindly
+        // returning the previous engine decision would both fail this check.
+        var extracted = coldEntry.source
+        extracted.name = "local-extraction.txt"
+        var refined = extracted
+        refined.name = "model-suggestion.txt"
+        let otherEngine = ReaderCacheEntry(source: extracted, text: coldEntry.text, model: .ollama, proposal: refined)
+        let switched = try await Reader.scan(root, model: .builtin, previous: ["receipt.txt": otherEngine])
+        XCTAssertEqual(switched["receipt.txt"]?.proposal.name, extracted.name)
+
         try file("receipt.txt", contents: "Boarding pass\nFlight number FG42\nchanged", in: root)
         let changed = try await Reader.scan(root, model: .builtin, previous: warm)
         let changedEntry = try XCTUnwrap(changed["receipt.txt"])

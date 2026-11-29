@@ -1,5 +1,39 @@
 # CLI performance measurement
 
+## Production source size
+
+The first implementation commit is `f5b1ad2`. The denominator includes every Swift file under `Sources/` and the executable `scripts/serve-kev` shipped in the app bundle. It excludes tests, build tools, benchmarks, documentation and generated products at every revision.
+
+| Revision | Physical lines | Nonblank lines | Bytes |
+| --- | ---: | ---: | ---: |
+| First implementation `f5b1ad2` | 499 | 475 | 29,482 |
+| Before this pass `0157919` | 916 | 875 | 51,713 |
+| After this pass `6c1367a` | 992 | 941 | 54,384 |
+
+The 50% target would require at most 249 physical lines. This pass removed redundant workspace state updates and shared the filename check. The extraction cache and directory-relative history operations increased the total by 76 lines over the previous version. The JSON history format remains compatible with old batches.
+
+To reproduce the physical count and byte size for any listed revision, set `rev` and run:
+
+```sh
+git ls-tree -r --name-only "$rev" -- Sources scripts/serve-kev |
+  while IFS= read -r file; do git show "$rev:$file"; done | wc -lc
+```
+
+## Built-in scan, 2,400 text files
+
+Five paired release trials alternated the starting revision on a Mac with an M4 Pro running macOS 15.3.1. The same local folder contained 400 of each of six synthetic documents: invoices, mixed finance/travel text, itineraries, drafts, French lists and bank statements. A process performed a first scan in a fresh `ScanSession` and immediately repeated it. SHA-256 hashes of the sorted-key JSON plans matched for all twenty timed scans. OS file caches stayed warm. Timings below are medians with min–max in parentheses.
+
+| Operation | Before `0157919` | After `6c1367a` |
+| --- | ---: | ---: |
+| First scan | 151.51 ms (147.60–156.62) | 120.07 ms (118.78–128.71) |
+| Repeat scan | 102.04 ms (99.77–103.58) | 85.88 ms (85.54–86.78) |
+
+The same fixture in five alternating pairs of **CLI processes**, including startup and JSON output, took a median **338.27 ms** (328.58–819.99) at the original implementation and **159.11 ms** (150.43–170.02) after this pass. Original names, proposed names, shelves and explanations matched for all 2,400 rows. The original reader had no session cache.
+
+The final implementation checks project markers and gathers visible entries from one listing. It prefetches the hidden flag. It asks for cloud download status once per candidate during eligibility checks. Prefetching that status for the entire directory as well made both scans slower in a discarded trial. Local extraction and OCR can be reused when the reader engine changes. [Local model timings](scan-performance.md)
+
+## Historical batch filing benchmark
+
 This records a narrow, reproducible CLI measurement. It does not measure the
 app UI, a model-backed scan, or whole-application performance.
 
