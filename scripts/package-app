@@ -15,7 +15,7 @@ rm -rf "$bundle"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 
 "$root/scripts/toolchain" swift build -c release
-bin="$($root/scripts/toolchain swift build -c release --show-bin-path)"
+bin="$("$root/scripts/toolchain" swift build -c release --show-bin-path)"
 cp "$bin/FolioGrove" "$bundle/Contents/MacOS/FolioGrove"
 cp "$root/scripts/serve-kev" "$bundle/Contents/Resources/serve-kev.command"
 chmod 755 "$bundle/Contents/Resources/serve-kev.command"
