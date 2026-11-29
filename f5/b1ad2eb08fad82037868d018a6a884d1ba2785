@@ -1,0 +1,37 @@
+.gitignore
+  s_45175c94cc173c::t_ff5bb4a5f2a6a0 1-4
+Package.swift
+  s_45175c94cc173c::t_f1d8c60dc683e9 1-11
+Sources/GroveApp/App.swift
+  s_45175c94cc173c::t_ae5c4582e97ec9 1-133
+Sources/GroveCLI/CLI.swift
+  s_45175c94cc173c::t_83ea082ed63eb0 1-55
+Sources/GroveCore/Library.swift
+  s_45175c94cc173c::t_98f8af7630fba8 1-92
+Sources/GroveCore/Proposal.swift
+  s_45175c94cc173c::t_91b02739d6e82e 1-57
+Sources/GroveReader/LocalModel.swift
+  s_45175c94cc173c::t_e09aa5ada5d8ec 1-51
+Sources/GroveReader/Reader.swift
+  s_45175c94cc173c::t_c436fe3b67ac99 1-79
+Sources/GroveReader/Sample.swift
+  s_45175c94cc173c::t_0ec01e622d21eb 1-11
+scripts/serve-kev
+  s_45175c94cc173c::t_a4b50755d5d391 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "f5b1ad2eb08fad82037868d018a6a884d1ba2785",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
