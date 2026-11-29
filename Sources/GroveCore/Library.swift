@@ -45,6 +45,7 @@ public enum Library {
         let shelf = file.shelf.rawValue
         if !undo && mkdirat(root, shelf, 0o755) != 0 && errno != EEXIST { throw POSIXError(.EACCES) }
         let dir = openat(root, shelf, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        if dir < 0 && undo && errno == ENOENT && matches(root, file.original, file.stamp) { return }
         guard dir >= 0 else { throw GroveError("Cannot open collection " + shelf + ".") }
         defer { close(dir) }
         let (from, to, old, new) = undo ? (dir, root, file.name, file.original) : (root, dir, file.original, file.name)
@@ -58,15 +59,14 @@ public enum Library {
     public static func apply(_ files: [Proposal], in root: URL) throws {
         guard !files.isEmpty else { return }
         try locked(root) { fd, journal, batches in
-            batches.append(Batch(id: UUID(), date: Date(), files: []))
+            batches.append(Batch(id: UUID(), date: Date(), files: files))
             let index = batches.count - 1
-            for file in files {
-                batches[index].files.append(file)
-                try save(batches, journal)
+            try save(batches, journal)
+            for (offset, file) in files.enumerated() {
                 do { try move(file, root: fd, undo: false) }
                 catch {
-                    batches[index].files.removeLast()
-                    if batches[index].files.isEmpty { batches.removeLast() }
+                    batches[index].files.removeSubrange(offset...)
+                    if offset == 0 { batches.removeLast() }
                     try save(batches, journal)
                     throw error
                 }
@@ -77,16 +77,13 @@ public enum Library {
     public static func undo(_ root: URL, batch id: UUID? = nil) throws {
         try locked(root) { fd, journal, batches in
             guard let i = batches.lastIndex(where: { id == nil || $0.id == id }) else { throw GroveError("No batch to restore.") }
-            while let file = batches[i].files.last {
-                try move(file, root: fd, undo: true)
+            for file in batches[i].files.reversed() {
+                do { try move(file, root: fd, undo: true) }
+                catch { try save(batches, journal); throw error }
                 batches[i].files.removeLast()
-                if batches[i].files.isEmpty {
-                    batches.remove(at: i)
-                    try save(batches, journal)
-                    return
-                }
-                try save(batches, journal)
             }
+            batches.remove(at: i)
+            try save(batches, journal)
         }
     }
 }

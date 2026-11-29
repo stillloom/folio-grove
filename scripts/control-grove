@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/control-grove <command> [args]
+
+Commands:
+  build                 Build the local Folio Grove app bundle.
+  doctor                Report CLI and bundle readiness as JSON.
+  open                  Open the packaged Folio Grove app.
+  cli -- <grove args>   Run the Grove command-line interface.
+
+Examples:
+  scripts/control-grove doctor
+  scripts/control-grove cli -- scan /tmp/grove-files --dry-run
+  scripts/control-grove build
+EOF
+}
+
+case "${1:-}" in
+  build) exec scripts/package-app ;;
+  doctor)
+    printf '{"bundle":"%s","bundleExists":%s,"tree":"%s"}\n' \
+      "$root/dist/Folio Grove.app" "$([[ -x "dist/Folio Grove.app/Contents/MacOS/FolioGrove" ]] && echo true || echo false)" "$root"
+    ;;
+  open)
+    [[ -d "dist/Folio Grove.app" ]] || scripts/package-app
+    exec open "dist/Folio Grove.app"
+    ;;
+  cli)
+    shift
+    [[ "${1:-}" == "--" ]] || { echo "Expected -- before grove arguments." >&2; exit 2; }
+    shift
+    exec scripts/toolchain swift run -q grove "$@"
+    ;;
+  -h|--help|help|"") usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

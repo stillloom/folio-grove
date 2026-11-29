@@ -6,6 +6,14 @@ case "${1:-0.8b}" in
 4b) model=jaredpalmer/kev-4b@6cfce5c2fa4b4bd64026336ab649c5ca78857d52 ;;
 *) exit 2 ;;
 esac
+if curl -fsS --max-time 2 http://127.0.0.1:8009/v1/models 2>/dev/null | /usr/bin/python3 -c 'import json,sys; wanted=sys.argv[1].split("@")[0]; sys.exit(not any(m.get("run","").split("@")[0]==wanted for m in json.load(sys.stdin)["models"]))' "$model" 2>/dev/null; then
+  echo "Kev is ready at 127.0.0.1:8009. Select Kev in Folio Grove."
+  exit 0
+fi
+if lsof -nP -iTCP:8009 -sTCP:LISTEN >/dev/null; then
+  echo 'Port 8009 is occupied by another service or model. Free it before starting Kev.' >&2
+  exit 1
+fi
 rev=556167b5b151152cb4101629e25d883e9ead5094
 runtime="${XDG_DATA_HOME:-$HOME/.local/share}/folio-grove/kev-$rev"
 command -v uv >/dev/null || { echo 'Install uv before starting Kev.' >&2; exit 1; }

@@ -33,8 +33,10 @@ import GroveReader
                     let files = try JSONDecoder().decode([Proposal].self, from: Data(contentsOf: URL(fileURLWithPath: args[2])))
                     try Library.apply(files.filter { $0.shelf != .review }, in: root)
                     try emit(Library.history(root))
-                case "undo": try Library.undo(root); try emit(Library.history(root))
-                default: try emit(Library.history(root))
+                default:
+                    guard args.count == 2 else { throw GroveError("Unexpected argument. See --help.") }
+                    if args[0] == "undo" { try Library.undo(root) }
+                    try emit(Library.history(root))
                 }
             case nil, "--help", "-h":
                 print("""

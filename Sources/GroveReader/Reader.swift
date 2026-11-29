@@ -4,25 +4,52 @@ import Vision
 import ImageIO
 import GroveCore
 
+public actor ScanSession {
+    private var root: URL?
+    private var engine: LocalModel?
+    private var cache: [String: Proposal] = [:]
+    public init() {}
+
+    public func scan(_ folder: URL, model: LocalModel = .builtin) async throws -> [Proposal] {
+        let previous = root == folder && engine == model ? cache : [:]
+        let rows = try await Reader.scan(folder, model: model, previous: previous)
+        root = folder
+        engine = model
+        cache = Dictionary(uniqueKeysWithValues: rows.map { ($0.original, $0) })
+        return rows
+    }
+}
+
 public enum Reader {
     public static func scan(_ root: URL, model: LocalModel = .builtin) async throws -> [Proposal] {
+        try await scan(root, model: model, previous: [:])
+    }
+
+    fileprivate static func scan(_ root: URL, model: LocalModel, previous: [String: Proposal]) async throws -> [Proposal] {
         try checkFolder(root)
         let files = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.ubiquitousItemDownloadingStatusKey], options: [.skipsHiddenFiles])
-        var results: [Proposal] = []
-        for url in files.sorted(by: { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }) {
-            try Task.checkCancellation()
-            let item: (Proposal, String)? = autoreleasepool {
-                guard !["part", "crdownload", "download", "icloud"].contains(url.pathExtension.lowercased()),
-                      (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus != .notDownloaded,
-                      let stamp = fingerprint(url) else { return nil }
-                let proposal = classify(url, stamp: stamp)
-                return fingerprint(url) == stamp ? proposal : nil
+        return try await withThrowingTaskGroup(of: Proposal?.self) { group in
+            var iterator = files.makeIterator()
+            func enqueue(_ url: URL) {
+                group.addTask {
+                    try Task.checkCancellation()
+                    guard !["part", "crdownload", "download", "icloud"].contains(url.pathExtension.lowercased()),
+                          (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus != .notDownloaded,
+                          let stamp = fingerprint(url) else { return nil }
+                    if let cached = previous[url.lastPathComponent], cached.stamp == stamp { return cached }
+                    let (proposal, text) = autoreleasepool { classify(url, stamp: stamp) }
+                    let result = try await model.refine(proposal, text: text)
+                    return fingerprint(url) == stamp ? result : nil
+                }
             }
-            if let (proposal, text) = item {
-                results.append(try await model.refine(proposal, text: text))
+            for _ in 0..<3 { if let url = iterator.next() { enqueue(url) } }
+            var rows: [Proposal] = []
+            while let next = try await group.next() {
+                if let next { rows.append(next) }
+                if let url = iterator.next() { enqueue(url) }
             }
+            return rows.sorted { $0.original.localizedStandardCompare($1.original) == .orderedAscending }
         }
-        return results
     }
 
     static func ocr(_ image: CGImage) -> String {
@@ -62,12 +89,14 @@ public enum Reader {
         default: break
         }
         let rules: [(Shelf, String)] = [(.finance, "invoice|receipt|amount due|bank statement"), (.travel, "boarding pass|flight number|itinerary|hotel reservation")]
-        let matches = rules.filter { text.range(of: "\\b(" + $0.1 + ")\\b", options: [.regularExpression, .caseInsensitive]) != nil }
+        let matches: [(Shelf, String)] = rules.compactMap { category, pattern in
+            text.range(of: "\\b(" + pattern + ")\\b", options: [.regularExpression, .caseInsensitive]).map { (category, String(text[$0])) }
+        }
         let title = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { $0.count >= 4 }
         var reason = shelf == .review ? "Unrecognized file type. Choose a collection to file it." : "Filed by its ." + ext + " extension."
-        if matches.count == 1, let match = matches.first {
-            shelf = match.0
-            reason = "Matched “" + String(text[text.range(of: "\\b(" + match.1 + ")\\b", options: [.regularExpression, .caseInsensitive])!]) + "” in the file."
+        if matches.count == 1, let (category, evidence) = matches.first {
+            shelf = category
+            reason = "Matched “" + evidence + "” in the file."
         } else if matches.count > 1 { shelf = .review; reason = "Contains both finance and travel terms. Choose a collection." }
         var name = url.lastPathComponent
         if let title {
