@@ -38,6 +38,7 @@ final class GroveTests: XCTestCase {
         try file("ticket.txt", contents: "Boarding pass\nFlight number AA161", in: root)
         try file("mixed.txt", contents: "Invoice #109\nAmount due $45.00\nHotel reservation", in: root)
         try file("note.txt", contents: "Remember the invoice\nAmount due $45.00", in: root)
+        try file("excerpt.txt", contents: "Invoice #111\nAmount due $45\n" + String(repeating: " ", count: 33000) + "Hotel reservation", in: root)
         try file("heading.txt", contents: "Receipt template", in: root)
         let rows = try await Reader.scan(root)
         XCTAssertEqual(Set(rows.filter(\.isAutoFileCandidate).map(\.original)), ["invoice.txt", "ticket.txt"])
