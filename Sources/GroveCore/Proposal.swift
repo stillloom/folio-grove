@@ -53,12 +53,37 @@ public func fingerprint(_ url: URL) -> Stamp? {
     return Stamp(info)
 }
 
+/// Returns whether `name` is safe to use as one component of a local filename.
+/// Callers that rename an existing file must additionally preserve its extension.
+public func isValidFilename(_ name: String) -> Bool {
+    !name.isEmpty
+        && !name.hasPrefix(".")
+        && name.utf8.count <= 255
+        && name.rangeOfCharacter(from: CharacterSet(charactersIn: "/:").union(.controlCharacters)) == nil
+}
+
 public func checkFolder(_ root: URL) throws {
+    _ = try checkedEntries(in: root)
+}
+
+private func checkedEntries(in root: URL) throws -> [URL] {
     var info = stat()
     guard lstat(root.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { throw GroveError("Choose a local directory.") }
+    let entries = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isHiddenKey])
     let markers = [".git", "Package.swift", "package.json", "Cargo.toml", "pyproject.toml", "go.mod"]
-    let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
-    if names.contains(where: { markers.contains($0) || $0.hasSuffix(".xcodeproj") }) || root.pathComponents.contains(where: { $0.hasSuffix(".app") }) {
+    let isProject = entries.contains { entry in
+        let name = entry.lastPathComponent
+        return markers.contains(name) || name.hasSuffix(".xcodeproj")
+    }
+    guard !isProject, !root.pathComponents.contains(where: { $0.hasSuffix(".app") }) else {
         throw GroveError("This folder belongs to a project or application. Choose a folder of loose files.")
+    }
+    return entries
+}
+
+public func checkedFiles(in root: URL) throws -> [URL] {
+    try checkedEntries(in: root).filter { url in
+        !url.lastPathComponent.hasPrefix(".")
+            && (try? url.resourceValues(forKeys: [.isHiddenKey]))?.isHidden != true
     }
 }

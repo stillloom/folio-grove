@@ -18,4 +18,4 @@ Choose a folder and enable **Watch folder for arrivals**. Enable **Automatically
 
 ## Gotchas
 
-The active watcher polls at two-second intervals. A completed-looking file can still receive a later write, so moves recheck the observed fingerprint and protect existing destinations. Hidden files, partial downloads, symlinks and unavailable cloud files are skipped. Existing files form a fresh baseline whenever automatic filing is enabled or a batch is undone. Kev must agree with the built-in classification. Qwen-generated suggestions require manual review.
+The active watcher polls at two-second intervals. A completed-looking file can still receive a later write, so moves recheck the observed fingerprint and protect existing destinations. Scans and watcher snapshots share one direct-folder listing; hidden files (including Finder-hidden entries), partial downloads, symlinks and unavailable cloud files are skipped. Existing files form a fresh baseline whenever automatic filing is enabled or a batch is undone. Kev must agree with the built-in classification. Qwen-generated suggestions require manual review.

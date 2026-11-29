@@ -23,6 +23,7 @@ Preconditions: `scripts/package-app` has finished and `scripts/control-grove doc
 - UI proof: open the Local reader sheet and capture the Kev launcher button.
 - Kev runtime: only with `uv`, Git, Apple silicon, network access for its first-run download; choose the button and verify a process listens on `127.0.0.1:8009`.
 - For the evaluation, run `scripts/evaluate-reader --reader builtin --split dev`. With Kev already serving, run `scripts/evaluate-reader --reader kev --split heldout` twice. Expect a successful exit, one prediction per fixture, and the same shelf decisions on both runs. The JSON report records the binary, corpus and model used. A missing runtime or unreadable OCR fixture must make the Kev command fail.
+- In the app, scan a disposable folder, then switch reader engines and scan again. The second scan may reuse the local text/OCR extraction for unchanged files, but it must ask the newly selected engine for a fresh decision. Edit or remove a file between scans and verify its proposal changes or disappears.
 
 ## Gotchas
 
