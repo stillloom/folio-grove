@@ -1,0 +1,21 @@
+Sources/GroveReader/Reader.swift
+  s_45175c94cc173c::t_6544f2fd4620fa 74,79,86-87,95-98,120
+Tests/GroveTests/GroveTests.swift
+  s_45175c94cc173c::t_55fcf08eacea50 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "cd12fd52003d7e6a68a15fbab4d5ea2bd83cca3d",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
