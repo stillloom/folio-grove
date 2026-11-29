@@ -1,0 +1,53 @@
+# Folio Grove
+
+Folio Grove is a local-first macOS filing desk. Choose a folder, review proposed names and collections, then move only the files you approve. It keeps local batch history so a filing operation can be undone.
+
+Source: <https://github.com/stillloom/folio-grove>
+
+## Run it
+
+Requires macOS 14+, Xcode, and Swift 6.
+
+```sh
+git clone https://github.com/stillloom/folio-grove.git
+cd folio-grove
+scripts/control-grove open
+```
+
+The packaged app includes `serve-kev.command` in Resources. In the Local reader sheet choose **Start Kev runtime**. Kev runs only on `127.0.0.1:8009`; its first launch downloads its pinned runtime and model weights, and needs `uv`, Git, and Apple silicon.
+
+Choose **Try sample files** to review six disposable documents, including a hotel reservation that also reads like an invoice. Open History after filing to restore a batch.
+
+## Command line
+
+`grove` exposes reviewable JSON operations. A scan is non-mutating; inspect or edit its generated plan before applying it.
+
+```sh
+scripts/control-grove doctor
+scripts/control-grove scan /path/to/files --dry-run > /tmp/grove-plan.json
+scripts/control-grove apply /path/to/files /tmp/grove-plan.json
+scripts/control-grove history /path/to/files
+scripts/control-grove undo /path/to/files
+```
+
+## Verify
+
+```sh
+scripts/check
+```
+
+The user-path recipes and proof bar live in [`.cursor/skills/verify-grove/`](.cursor/skills/verify-grove/SKILL.md). Default operator prompt:
+
+```text
+/poteto-mode <task> and verify using /verify-grove
+```
+
+If the task is unclear, use `/reframe`, then `/sharpen`, before changing code.
+
+## Privacy and safety
+
+Folio Grove reads the chosen folder locally. It does not upload file contents. Optional Qwen and Kev readers require separately started local runtimes; network access is limited to their first-run downloads. Review every proposal before moving files.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

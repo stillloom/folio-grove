@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+./scripts/toolchain swift test
+./scripts/roundtrip
+./scripts/package-app
+plutil -lint "dist/Folio Grove.app/Contents/Info.plist"
+codesign --verify --deep --strict --verbose=2 "dist/Folio Grove.app"
+test -x "dist/Folio Grove.app/Contents/Resources/serve-kev.command"
+if [[ -f "Assets/FilingDesk.png" ]]; then
+  cmp "Assets/FilingDesk.png" "dist/Folio Grove.app/Contents/Resources/FilingDesk.png"
+fi

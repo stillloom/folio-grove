@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+case "${1:-}" in
+  build) exec scripts/package-app ;;
+  open)
+    [[ -d "dist/Folio Grove.app" ]] || scripts/package-app
+    exec open "dist/Folio Grove.app" ;;
+  cli)
+    [[ "${2:-}" == -- ]] || { echo 'Expected cli -- COMMAND' >&2; exit 2; }
+    shift 2 ;;
+esac
+exec scripts/toolchain swift run -q grove "$@"
