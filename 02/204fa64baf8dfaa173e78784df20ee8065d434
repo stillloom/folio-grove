@@ -1,0 +1,25 @@
+.cursor/skills/verify-grove/references/features/README.md
+  s_45175c94cc173c::t_19bd60f2df127b 24
+README.md
+  s_45175c94cc173c::t_19bd60f2df127b 21-24
+  s_45175c94cc173c::t_f12b65de4377ed 25-26
+.cursor/skills/verify-grove/references/features/watched-arrivals.md
+  s_45175c94cc173c::t_19bd60f2df127b 1-17
+  s_45175c94cc173c::t_0fd748e9433dfc 18-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "02204fa64baf8dfaa173e78784df20ee8065d434",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
