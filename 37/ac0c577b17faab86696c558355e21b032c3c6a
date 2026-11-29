@@ -1,0 +1,43 @@
+README.md
+  s_45175c94cc173c::t_f7bbb214189be7 1-4,7-24,29-51
+  s_45175c94cc173c::t_7cbe95ae287160 5-6
+  s_45175c94cc173c::t_c781d05fc6dc26 25-28
+  s_45175c94cc173c::t_694d23f8df42d7 52-53
+.cursor/skills/verify-grove/SKILL.md
+  s_45175c94cc173c::t_c781d05fc6dc26 13,17,35-37
+  s_45175c94cc173c::t_9ae78c00f1f34d 1-12,14-16,18-34
+.cursor/skills/verify-grove/references/features/workspace.md
+  s_45175c94cc173c::t_c781d05fc6dc26 20,22
+  s_45175c94cc173c::t_9ae78c00f1f34d 1-19,21,23-30
+LICENSE
+  s_45175c94cc173c::t_cc63f491e3455b 3
+.cursor/skills/verify-grove/references/features/README.md
+  s_45175c94cc173c::t_9ae78c00f1f34d 1-23
+.cursor/skills/verify-grove/references/features/filing-history.md
+  s_45175c94cc173c::t_cc63f491e3455b 1-21,26-31
+  s_45175c94cc173c::t_c781d05fc6dc26 22-25
+.cursor/skills/verify-grove/references/features/local-readers.md
+  s_45175c94cc173c::t_cc63f491e3455b 1-29
+AGENTS.md
+  s_45175c94cc173c::t_f7bbb214189be7 1-14
+scripts/control-grove
+  s_45175c94cc173c::t_ce7ea24aa06394 2-3,8,10-11,13
+scripts/package-app
+  s_45175c94cc173c::t_a5f8985b04bf54 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "37ac0c577b17faab86696c558355e21b032c3c6a",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
