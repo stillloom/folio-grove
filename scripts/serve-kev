@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+case "${1:-0.8b}" in
+--help) echo 'Usage: scripts/serve-kev [0.8b|4b]. First run downloads Kev and model weights. Requires uv, git and Apple silicon.'; exit ;;
+0.8b) model=jaredpalmer/kev-0.8b@bf75a6a8848ea6960ff2ed108d9ed44c2941174f ;;
+4b) model=jaredpalmer/kev-4b@6cfce5c2fa4b4bd64026336ab649c5ca78857d52 ;;
+*) exit 2 ;;
+esac
+rev=556167b5b151152cb4101629e25d883e9ead5094
+runtime="${XDG_DATA_HOME:-$HOME/.local/share}/folio-grove/kev-$rev"
+command -v uv >/dev/null || { echo 'Install uv before starting Kev.' >&2; exit 1; }
+if [ ! -d "$runtime/.git" ]; then
+  mkdir -p "$runtime"
+  git -C "$runtime" init -q
+  git -C "$runtime" fetch --depth=1 --filter=blob:none https://github.com/jaredpalmer/kev "$rev"
+  git -C "$runtime" sparse-checkout set kev
+  git -C "$runtime" checkout -q --detach FETCH_HEAD
+fi
+test "$(git -C "$runtime" rev-parse HEAD)" = "$rev"
+cd "$runtime"
+exec uv run --frozen --no-dev --extra serve python -m kev.serve --run "$model" --host 127.0.0.1 --port 8009
