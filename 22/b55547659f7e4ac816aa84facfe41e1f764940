@@ -1,0 +1,39 @@
+README.md
+  s_45175c94cc173c::t_ec9362dba5aab9 45-46
+.cursor/skills/verify-grove/references/features/local-readers.md
+  s_45175c94cc173c::t_e904bf33586b3f 10,25
+Evaluation/fixtures/heldout.json
+  s_45175c94cc173c::t_0a26265484fc05 1-5,7-8,10-11,16-17,19,22
+  s_45175c94cc173c::t_267d238ce843b2 6,9,12-15,18,20-21
+Evaluation/render.swift
+  s_45175c94cc173c::t_fc782441d7f0cc 50-51
+  s_45175c94cc173c::t_95193cebfd7510 1-49,52-60
+scripts/evaluate-reader
+  s_45175c94cc173c::t_41b25f346fdbd0 1-11,13-41,43-50,52-98,101-122,124-147,151,153-160,163-164,166-176,179-190
+  s_45175c94cc173c::t_994e92ce9c85be 12,42,51,99-100,123,148-150,152,161-162,165,177-178
+Sources/GroveReader/LocalModel.swift
+  s_45175c94cc173c::t_1e6a0c12886a42 18-19
+Tests/GroveTests/GroveTests.swift
+  s_45175c94cc173c::t_f52089e6aa5e8e 194,206-212
+docs/reader-evaluation.md
+  s_45175c94cc173c::t_f9c4cb49bcc396 1-37
+Evaluation/fixtures/dev.json
+  s_45175c94cc173c::t_267d238ce843b2 6,9,12-15,18,20-21
+  s_45175c94cc173c::t_0a26265484fc05 1-5,7-8,10-11,16-17,19,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "22b55547659f7e4ac816aa84facfe41e1f764940",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
