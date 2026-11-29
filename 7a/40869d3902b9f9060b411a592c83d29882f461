@@ -1,0 +1,21 @@
+Sources/GroveCore/Library.swift
+  s_45175c94cc173c::t_5e02417b8eeb08 41
+Sources/GroveCore/Proposal.swift
+  s_45175c94cc173c::t_7a0173f59b539a 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "7a40869d3902b9f9060b411a592c83d29882f461",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
