@@ -1,0 +1,30 @@
+scripts/scan-performance
+  s_45175c94cc173c::t_3eb2a0c89f69e9 34-36,41,47-48
+  s_45175c94cc173c::t_019891102f347f 1-25,27,29-30,32-33,38-40,42-46,49-63,68,71-86
+  s_45175c94cc173c::t_894f637c8e60d0 26,28,31,37,64-67,69-70
+docs/performance.md
+  s_45175c94cc173c::t_489c8521e180dd 3-36
+Tests/GroveTests/GroveTests.swift
+  s_45175c94cc173c::t_408456b659d918 254-263
+docs/scan-performance.md
+  s_45175c94cc173c::t_60039cb14ea536 33-54
+  s_45175c94cc173c::t_019891102f347f 1-8,10-12,16-28,32
+  s_45175c94cc173c::t_dacd9ff9bb5839 13-15,29-31
+  s_45175c94cc173c::t_afc9f61a3f22ad 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "5d9921757bb5633ebbeadbf96918f05f6c2e74e7",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
