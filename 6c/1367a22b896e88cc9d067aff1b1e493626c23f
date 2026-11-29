@@ -1,0 +1,51 @@
+Tests/GroveTests/GroveTests.swift
+  s_45175c94cc173c::t_5659044d037821 251-252
+  s_45175c94cc173c::t_e6949b58526f21 239-250,253-264
+Sources/GroveCore/Proposal.swift
+  s_45175c94cc173c::t_e1bb9855e08a5b 68-69,83-84
+  s_45175c94cc173c::t_46252452c32a49 66,74-76,86
+  s_45175c94cc173c::t_8e6f46ba7c94b3 56-64,77-78,81-82
+  s_45175c94cc173c::t_49d2ebf70a7536 67,72,85,87-88
+Sources/GroveReader/FolderWatch.swift
+  s_45175c94cc173c::t_8e6f46ba7c94b3 70
+Sources/GroveReader/LocalModel.swift
+  s_45175c94cc173c::t_e1bb9855e08a5b 62
+  s_45175c94cc173c::t_8e6f46ba7c94b3 65
+Tests/GroveTests/FolderEnumerationTests.swift
+  s_45175c94cc173c::t_8e6f46ba7c94b3 1-13,15-21,37-68
+  s_45175c94cc173c::t_e7bb7a32c39cb1 24,26-29,31-36
+  s_45175c94cc173c::t_e1bb9855e08a5b 14,22-23,25
+  s_45175c94cc173c::t_444890c74ade5e 30
+Sources/GroveReader/Reader.swift
+  s_45175c94cc173c::t_ac88b91d7f7785 21,28,48,52-54,58-61,64,73,75,81,83-84,86,92
+  s_45175c94cc173c::t_0dff0ea34de5f6 9-10,14-20,22,26-27,29-30,44,47,49,56-57,63,68-69,71-72,76,90-91
+  s_45175c94cc173c::t_072fc34e910b78 34-42,147,149-151,169-170,173-174,176-177,180-181
+  s_45175c94cc173c::t_49a6239a9bbfda 31-32,50-51,55,62,65,70,74,77-78,93-94
+.cursor/skills/verify-grove/references/features/local-readers.md
+  s_45175c94cc173c::t_e65022f5d2a4d8 26
+Sources/GroveApp/App.swift
+  s_45175c94cc173c::t_a0db8e4971748a 83,256,280,290
+Tests/GroveTests/ScanPerformanceHarness.swift
+  s_45175c94cc173c::t_3eb2a0c89f69e9 1-10,14-92
+  s_45175c94cc173c::t_dacd9ff9bb5839 11-13
+.cursor/skills/verify-grove/references/features/watched-arrivals.md
+  s_45175c94cc173c::t_be25e83d154c78 21
+Sources/GroveCore/Library.swift
+  s_45175c94cc173c::t_9a969a977ac856 65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "6c1367a22b896e88cc9d067aff1b1e493626c23f",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
