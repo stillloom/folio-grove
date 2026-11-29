@@ -12,10 +12,6 @@ public struct Batch: Codable, Identifiable, Sendable {
 public enum Library {
     private static let journalName = ".foliogrove-history.json"
 
-    static func valid(_ name: String) -> Bool {
-        !name.isEmpty && !name.hasPrefix(".") && name.utf8.count <= 255 && name.rangeOfCharacter(from: CharacterSet(charactersIn: "/:").union(.controlCharacters)) == nil
-    }
-
     static func locked<T>(_ root: URL, _ body: (Int32, inout [Batch]) throws -> T) throws -> T {
         try checkFolder(root)
         let fd = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
@@ -66,7 +62,7 @@ public enum Library {
     }
 
     private static func move(_ file: Proposal, root: Int32, undo: Bool) throws {
-        guard valid(file.name), valid(file.original), file.shelf != .review,
+        guard isValidFilename(file.name), isValidFilename(file.original), file.shelf != .review,
               URL(fileURLWithPath: file.name).pathExtension == URL(fileURLWithPath: file.original).pathExtension else { throw GroveError("Choose a valid filename with the original extension and a collection.") }
         let shelf = file.shelf.rawValue
         if !undo && mkdirat(root, shelf, 0o755) != 0 && errno != EEXIST { throw POSIXError(.EACCES) }

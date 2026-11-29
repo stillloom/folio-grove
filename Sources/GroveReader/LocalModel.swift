@@ -59,9 +59,10 @@ public enum LocalModel: String, CaseIterable, Sendable {
         let generated = try JSONDecoder().decode(Generation.self, from: data)
         let label = try JSONDecoder().decode(Label.self, from: Data(generated.response.utf8))
         let stem = label.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard choices.contains(label.shelf), !stem.isEmpty, !stem.hasPrefix("."), stem.utf8.count < 180, stem.rangeOfCharacter(from: CharacterSet(charactersIn: "/:").union(.controlCharacters)) == nil else { throw GroveError("Qwen returned an invalid suggestion.") }
+        guard choices.contains(label.shelf), stem.utf8.count < 180, isValidFilename(stem) else { throw GroveError("Qwen returned an invalid suggestion.") }
         let ext = URL(fileURLWithPath: p.original).pathExtension
         let name = ext.isEmpty ? stem : stem + "." + ext
+        guard isValidFilename(name) else { throw GroveError("Qwen returned an invalid suggestion.") }
         return Proposal(original: p.original, name: name, shelf: label.shelf, reason: "Qwen suggested this title and collection from the extracted text. Review before filing.", stamp: p.stamp)
     }
 }

@@ -80,7 +80,7 @@ struct Workspace: View {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach($rows) { $row in
-                                    if (page == "Inbox" || row.shelf == .review) && (query.isEmpty || [row.name,row.original,row.shelf.rawValue].joined(separator: " ").localizedCaseInsensitiveContains(query)) {
+                                    if (page == "Inbox" || row.shelf == .review) && matches(row, query: query) {
                                         VStack(alignment: .leading, spacing: 6) {
                                             HStack {
                                                 Image(systemName: symbol(for: row.original)).frame(width: 20).foregroundStyle(accent)
@@ -217,8 +217,6 @@ struct Workspace: View {
         // Restored files must be a baseline before watching resumes. Ordinary moves only
         // remove files from the folder and do not need to discard pending arrivals.
         if rebaselineWatch { stopWatching() }
-        workspaceGeneration &+= 1
-        scanTask?.cancel()
         do { try action(folder) } catch { show(error) }
         load(folder)
     }
@@ -255,6 +253,7 @@ struct Workspace: View {
             do {
                 async let history = Library.history(url)
                 let scanned = try await scanner.scan(url, model: engine)
+                let latestHistory = try await history
                 guard !Task.isCancelled, folder == url, workspaceGeneration == generation else { return }
                 let unchangedIDs = Set(scanned.compactMap { fresh in
                     previous[fresh.id]?.stamp == fresh.stamp ? fresh.id : nil
@@ -268,8 +267,6 @@ struct Workspace: View {
                     if priorShelfEdits.contains(old.id) { result.shelf = old.shelf }
                     return result
                 }
-                let latestHistory = try await history
-                guard !Task.isCancelled, folder == url, workspaceGeneration == generation else { return }
                 batches = latestHistory
                 rows = merged
                 editedNames.formIntersection(unchangedIDs)
@@ -280,22 +277,17 @@ struct Workspace: View {
                     return previouslyIncluded.contains(row.id) || previous[row.id] == nil ? row.id : nil
                 })
                 guard watchEnabled, autoFileEnabled, !models, !confirm, !stableArrivals.isEmpty,
-                      arrivalWatchGeneration == watchGeneration, model == engine,
-                      folder == url, workspaceGeneration == generation else { return }
+                      arrivalWatchGeneration == watchGeneration, model == engine else { return }
                 let automatic = merged.filter {
                     stableArrivals[$0.original] == $0.stamp && $0.isAutoFileCandidate
                         && !editedNames.contains($0.id) && !editedShelves.contains($0.id) && !deselected.contains($0.id)
                 }
                 guard !automatic.isEmpty else { return }
                 try Library.apply(automatic, in: url, automatically: true)
-                guard !Task.isCancelled, folder == url, workspaceGeneration == generation else { return }
                 batches = try Library.history(url)
                 let automaticIDs = Set(automatic.map(\.id))
                 rows.removeAll { automaticIDs.contains($0.id) }
-                included.subtract(Set(automatic.map(\.id)))
-                editedNames.subtract(Set(automatic.map(\.id)))
-                editedShelves.subtract(Set(automatic.map(\.id)))
-                deselected.subtract(Set(automatic.map(\.id)))
+                included.subtract(automaticIDs)
             } catch {
                 guard !Task.isCancelled, folder == url, workspaceGeneration == generation else { return }
                 show(error, model: engine != .builtin)

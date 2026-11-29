@@ -6,48 +6,90 @@ import GroveCore
 
 public actor ScanSession {
     private var root: URL?
-    private var engine: LocalModel?
-    private var cache: [String: Proposal] = [:]
+    private var cache: [String: ReaderCacheEntry] = [:]
+    private var generation = 0
     public init() {}
 
     public func scan(_ folder: URL, model: LocalModel = .builtin) async throws -> [Proposal] {
-        let previous = root == folder && engine == model ? cache : [:]
-        let rows = try await Reader.scan(folder, model: model, previous: previous)
-        root = folder
-        engine = model
-        cache = Dictionary(uniqueKeysWithValues: rows.map { ($0.original, $0) })
-        return rows
+        generation += 1
+        let scanGeneration = generation
+        let entries = try await Reader.scan(folder, model: model, previous: root == folder ? cache : [:])
+        try Task.checkCancellation()
+        if scanGeneration == generation {
+            root = folder
+            cache = entries
+        }
+        return Reader.rows(from: entries)
     }
 }
 
+struct ReaderCacheEntry: Sendable {
+    let source: Proposal
+    let text: String
+    let model: LocalModel
+    let proposal: Proposal
+}
+
 public enum Reader {
+    private static let rules: [(Shelf, NSRegularExpression)] = [
+        (.finance, try! NSRegularExpression(pattern: #"\b(invoice|receipt|amount due|bank statement)\b"#, options: .caseInsensitive)),
+        (.travel, try! NSRegularExpression(pattern: #"\b(boarding pass|flight number|itinerary|hotel reservation)\b"#, options: .caseInsensitive))
+    ]
+    private static let financeHeading = try! NSRegularExpression(pattern: #"^(invoice|receipt|bank statement)\b"#, options: .caseInsensitive)
+    private static let financeDetail = try! NSRegularExpression(pattern: #"(?im)^\s*(?:total|amount due|balance)\s*[: ]\s*[$€£₹]?\s*\d"#)
+    private static let travelHeading = try! NSRegularExpression(pattern: #"^(boarding pass|hotel reservation|flight itinerary)\b"#, options: .caseInsensitive)
+    private static let travelDetail = try! NSRegularExpression(pattern: #"(?im)^\s*(?:flight|booking|confirmation|reservation)\s*(?:number|code|ref|#|:)\s*[: ]?\s*[A-Z0-9-]{3,}\b"#)
+
     public static func scan(_ root: URL, model: LocalModel = .builtin) async throws -> [Proposal] {
-        try await scan(root, model: model, previous: [:])
+        rows(from: try await scan(root, model: model, previous: [:]))
     }
 
-    fileprivate static func scan(_ root: URL, model: LocalModel, previous: [String: Proposal]) async throws -> [Proposal] {
-        try checkFolder(root)
-        let files = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.ubiquitousItemDownloadingStatusKey], options: [.skipsHiddenFiles])
-        return try await withThrowingTaskGroup(of: Proposal?.self) { group in
-            var iterator = files.makeIterator()
-            func enqueue(_ url: URL) {
+    static func scan(_ root: URL, model: LocalModel, previous: [String: ReaderCacheEntry]) async throws -> [String: ReaderCacheEntry] {
+        let files = try checkedFiles(in: root)
+        var entries: [String: ReaderCacheEntry] = [:]
+        typealias File = (url: URL, stamp: Stamp, cached: ReaderCacheEntry?)
+        var pending: [File] = []
+        for url in files {
+            try Task.checkCancellation()
+            guard let stamp = eligibleStamp(url) else { continue }
+            let cached = previous[url.lastPathComponent].flatMap { $0.source.stamp == stamp ? $0 : nil }
+            if let cached, cached.model == model {
+                entries[url.lastPathComponent] = cached
+                continue
+            }
+            pending.append((url, stamp, cached))
+        }
+
+        return try await withThrowingTaskGroup(of: (String, ReaderCacheEntry)?.self) { group in
+            var iterator = pending.makeIterator()
+            func enqueue(_ work: File) {
                 group.addTask {
                     try Task.checkCancellation()
-                    guard let stamp = eligibleStamp(url) else { return nil }
-                    if let cached = previous[url.lastPathComponent], cached.stamp == stamp { return cached }
-                    let (proposal, text) = autoreleasepool { classify(url, stamp: stamp) }
-                    let result = try await model.refine(proposal, text: text)
-                    return fingerprint(url) == stamp ? result : nil
+                    let source: Proposal
+                    let text: String
+                    if let cached = work.cached {
+                        source = cached.source
+                        text = cached.text
+                    } else {
+                        (source, text) = autoreleasepool { classify(work.url, stamp: work.stamp) }
+                    }
+                    let result = try await model.refine(source, text: text)
+                    guard fingerprint(work.url) == work.stamp else { return nil }
+                    return (work.url.lastPathComponent, ReaderCacheEntry(source: source, text: text, model: model, proposal: result))
                 }
             }
-            for _ in 0..<3 { if let url = iterator.next() { enqueue(url) } }
-            var rows: [Proposal] = []
+            for _ in 0..<3 { if let work = iterator.next() { enqueue(work) } }
             while let next = try await group.next() {
-                if let next { rows.append(next) }
-                if let url = iterator.next() { enqueue(url) }
+                if let next { entries[next.0] = next.1 }
+                if let work = iterator.next() { enqueue(work) }
             }
-            return rows.sorted { $0.original.localizedStandardCompare($1.original) == .orderedAscending }
+            return entries
         }
+    }
+
+    static func rows(from entries: [String: ReaderCacheEntry]) -> [Proposal] {
+        entries.values.map(\.proposal)
+            .sorted { $0.original.localizedStandardCompare($1.original) == .orderedAscending }
     }
 
     static func ocr(_ image: CGImage) -> String {
@@ -102,9 +144,11 @@ public enum Reader {
         case "docx","xlsx","pptx","pages","numbers","key": shelf = .documents
         default: break
         }
-        let rules: [(Shelf, String)] = [(.finance, "invoice|receipt|amount due|bank statement"), (.travel, "boarding pass|flight number|itinerary|hotel reservation")]
+        let textRange = NSRange(text.startIndex..., in: text)
         let matches: [(Shelf, String)] = rules.compactMap { category, pattern in
-            text.range(of: "\\b(" + pattern + ")\\b", options: [.regularExpression, .caseInsensitive]).map { (category, String(text[$0])) }
+            pattern.firstMatch(in: text, range: textRange).flatMap { match in
+                Range(match.range, in: text).map { (category, String(text[$0])) }
+            }
         }
         let title = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { $0.count >= 4 }
         var reason = shelf == .review ? "Unrecognized file type. Choose a collection to file it." : "Filed by its ." + ext + " extension."
@@ -122,18 +166,18 @@ public enum Reader {
     }
 
     private static func clearlyLabeled(title: String, text: String, shelf: Shelf) -> Bool {
-        let heading: String
-        let detail: String
+        let heading: NSRegularExpression
+        let detail: NSRegularExpression
         switch shelf {
         case .finance:
-            heading = #"^(invoice|receipt|bank statement)\b"#
-            detail = #"(?im)^\s*(?:total|amount due|balance)\s*[: ]\s*[$€£₹]?\s*\d"#
+            heading = financeHeading
+            detail = financeDetail
         case .travel:
-            heading = #"^(boarding pass|hotel reservation|flight itinerary)\b"#
-            detail = #"(?im)^\s*(?:flight|booking|confirmation|reservation)\s*(?:number|code|ref|#|:)\s*[: ]?\s*[A-Z0-9-]{3,}\b"#
+            heading = travelHeading
+            detail = travelDetail
         default: return false
         }
-        return title.range(of: heading, options: [.regularExpression, .caseInsensitive]) != nil
-            && text.range(of: detail, options: .regularExpression) != nil
+        return heading.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)) != nil
+            && detail.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 }

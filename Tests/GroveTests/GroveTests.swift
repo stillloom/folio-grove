@@ -236,6 +236,32 @@ final class GroveTests: XCTestCase {
         XCTAssertTrue(text.contains("invoice"), "Expected Vision OCR to read rendered invoice text, got: \(text)")
     }
 
+    func testReaderCacheKeepsLocalExtractionOnlyForUnchangedFiles() async throws {
+        let root = try folder()
+        try file("receipt.txt", contents: "Invoice #107\nAmount due $45.00", in: root)
+
+        let cold = try await Reader.scan(root, model: .builtin, previous: [:])
+        let coldEntry = try XCTUnwrap(cold["receipt.txt"])
+        XCTAssertTrue(coldEntry.text.contains("Amount due"))
+
+        let warm = try await Reader.scan(root, model: .builtin, previous: cold)
+        let warmEntry = try XCTUnwrap(warm["receipt.txt"])
+        XCTAssertEqual(warmEntry.source.stamp, coldEntry.source.stamp)
+        XCTAssertEqual(warmEntry.text, coldEntry.text)
+        XCTAssertEqual(warmEntry.proposal.name, coldEntry.proposal.name)
+        XCTAssertEqual(warmEntry.proposal.shelf, coldEntry.proposal.shelf)
+
+        try file("receipt.txt", contents: "Boarding pass\nFlight number FG42\nchanged", in: root)
+        let changed = try await Reader.scan(root, model: .builtin, previous: warm)
+        let changedEntry = try XCTUnwrap(changed["receipt.txt"])
+        XCTAssertNotEqual(changedEntry.source.stamp, warmEntry.source.stamp)
+        XCTAssertTrue(changedEntry.text.contains("Boarding pass"))
+
+        try FileManager.default.removeItem(at: root.appendingPathComponent("receipt.txt"))
+        let deleted = try await Reader.scan(root, model: .builtin, previous: changed)
+        XCTAssertTrue(deleted.isEmpty)
+    }
+
     func testKevScanSessionColdWarmCacheAndInvalidation() async throws {
         guard ProcessInfo.processInfo.environment["GROVE_TEST_KEV"] == "1" else {
             throw XCTSkip("Set GROVE_TEST_KEV=1 to exercise the local Kev model.")

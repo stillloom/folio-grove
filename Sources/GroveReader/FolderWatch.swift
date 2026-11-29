@@ -36,7 +36,6 @@ public struct FolderWatch: Sendable {
     /// Captures the current eligible files as a baseline. They never become
     /// automatic filing candidates, even if they are later modified.
     public init(folder: URL) throws {
-        try checkFolder(folder)
         guard let identity = FolderIdentity(folder) else { throw GroveError("Choose a local directory.") }
         let snapshot = try Self.snapshot(folder)
         self.folder = folder
@@ -50,7 +49,6 @@ public struct FolderWatch: Sendable {
     /// after modification, or a file disappeared, so callers can refresh their
     /// review state without treating it as a new automatic candidate.
     public mutating func poll() throws -> WatchChanges? {
-        try checkFolder(folder)
         guard FolderIdentity(folder) == identity else {
             throw GroveError("The watched folder changed. Choose it again.")
         }
@@ -69,11 +67,7 @@ public struct FolderWatch: Sendable {
     }
 
     private static func snapshot(_ folder: URL) throws -> [String: Stamp] {
-        let urls = try FileManager.default.contentsOfDirectory(
-            at: folder,
-            includingPropertiesForKeys: [.ubiquitousItemDownloadingStatusKey],
-            options: [.skipsHiddenFiles]
-        )
+        let urls = try checkedFiles(in: folder)
         return Dictionary(uniqueKeysWithValues: urls.compactMap { url in
             Reader.eligibleStamp(url).map { (url.lastPathComponent, $0) }
         })
