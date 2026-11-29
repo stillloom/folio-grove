@@ -1,0 +1,51 @@
+Sources/GroveApp/App.swift
+  s_45175c94cc173c::t_1d5d4b22432c21 152,180-181
+  s_45175c94cc173c::t_55ed7d95925c57 166,172,177,179,182-193,195-199,201
+  s_45175c94cc173c::t_cbdeaa6440628b 124-125,128,132
+  s_45175c94cc173c::t_5311f42aa589f1 54-55,63,65-66,68-72,77-80
+  s_45175c94cc173c::t_242cef7da76885 25,27,29,32-33,106-110
+  s_45175c94cc173c::t_3f8ce6b9161af0 91-98
+  s_45175c94cc173c::t_75baa1e9673258 1
+  s_45175c94cc173c::t_63ff3fa71dead8 115-116,118,140-151,153-163
+Tests/GroveTests/GroveTests.swift
+  s_45175c94cc173c::t_9a8e6a1660559d 3,70,84,105-106,116-119,146-162,166-167,170,173-175,186-199
+  s_45175c94cc173c::t_f7795b76ced6f7 89-101
+  s_45175c94cc173c::t_9360a1d01f433a 163-165
+  s_45175c94cc173c::t_344ae46123796e 168-169,171-172,183
+  s_45175c94cc173c::t_8315238e98bc82 25
+  s_45175c94cc173c::t_f80558964458b3 1-2,4-24,26-69,71-83,85-88,102-104,107-115,120-145,176-182,184-185,200-201
+  s_45175c94cc173c::t_b307a5861f4f45 202
+scripts/check
+  s_45175c94cc173c::t_f80558964458b3 1-2
+  s_45175c94cc173c::t_7cbe95ae287160 12-14
+  s_45175c94cc173c::t_491fd5016d28f5 3-11
+scripts/roundtrip
+  s_45175c94cc173c::t_f80558964458b3 1-4,7-12,14,38
+  s_45175c94cc173c::t_f7795b76ced6f7 6,15-17,36-37
+  s_45175c94cc173c::t_a2585cb459ac14 5,30-34
+  s_45175c94cc173c::t_4c98354deafca2 13,18-29,35
+scripts/package-app
+  s_45175c94cc173c::t_491fd5016d28f5 1-5,7-16,18-56
+  s_45175c94cc173c::t_cc63f491e3455b 6,17
+.github/workflows/check.yml
+  s_45175c94cc173c::t_2e1cff95e7df4b 5,10
+  s_45175c94cc173c::t_f80558964458b3 1-4,6-9,11-14
+Sources/GroveReader/LocalModel.swift
+  s_45175c94cc173c::t_419b5b92b65e96 14-15,20-23,48-57,62-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "c10143f96c4f2e9387f5fe2f88be712d621e3352",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
