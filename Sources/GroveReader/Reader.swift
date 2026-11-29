@@ -61,7 +61,6 @@ public enum Reader {
 
     static func classify(_ url: URL, stamp: Stamp) -> (Proposal, String) {
         let ext = url.pathExtension.lowercased()
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? Int.max
         var text = ""
         var shelf: Shelf = .review
         switch ext {
@@ -73,14 +72,14 @@ public enum Reader {
             }
         case "pdf":
             shelf = .documents
-            if size < 32_000_000, let page = PDFDocument(url: url)?.page(at: 0) {
+            if stamp.size < 32_000_000, let page = PDFDocument(url: url)?.page(at: 0) {
                 text = page.string ?? ""
                 if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    let image = page.thumbnail(of: CGSize(width: 1400, height: 1800), for: .mediaBox).cgImage(forProposedRect: nil, context: nil, hints: nil) { text = ocr(image) }
             }
         case "jpg","jpeg","png","heic","tiff","webp":
             shelf = .pictures
-            if size < 32_000_000, let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+            if stamp.size < 32_000_000, let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1800] as CFDictionary) { text = ocr(image) }
         case "wav","mp3","aiff","m4a","flac": shelf = .audio
         case "mov","mp4","mkv": shelf = .movies

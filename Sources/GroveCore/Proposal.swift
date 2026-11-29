@@ -7,7 +7,7 @@ public enum Shelf: String, CaseIterable, Codable, Sendable {
 public struct Stamp: Codable, Equatable, Sendable {
     let device: Int32
     let inode: UInt64
-    let size: Int64
+    public let size: Int64
     let seconds: Int
     let nanos: Int
     init(_ info: stat) {

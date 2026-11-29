@@ -61,12 +61,15 @@ final class GroveTests: XCTestCase {
         let root = try folder()
         try file("note.txt", contents: "original", in: root)
         let plan = try proposal("note.txt", as: "kept.txt", shelf: .notes, in: root)
-        try Library.apply([plan], in: root)
+        try file("other.txt", contents: "another file", in: root)
+        let unaffected = try proposal("other.txt", as: "other-kept.txt", shelf: .notes, in: root)
+        try Library.apply([unaffected, plan], in: root)
         try file("note.txt", contents: "new destination", in: root)
 
         XCTAssertThrowsError(try Library.undo(root))
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("note.txt")), "new destination")
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent(Shelf.notes.rawValue).appendingPathComponent("kept.txt")), "original")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("other.txt")), "another file")
         XCTAssertEqual(try XCTUnwrap(Library.history(root).first).files.map(\.original), ["note.txt"])
     }
 

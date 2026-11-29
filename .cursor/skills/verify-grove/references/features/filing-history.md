@@ -15,6 +15,10 @@ Folio Grove moves only reviewed proposals, writes a local batch history, and can
 - In the app, open **History** and choose **Undo batch**.
 - In a terminal, scan, inspect, apply, list history, and undo a disposable folder.
 
+## Native accessibility recipe
+
+Use **Try sample files** from the welcome screen; it creates the fixture. In **Inbox**, use an item’s **Collection** picker to resolve the disabled review item, edit its **Proposed filename**, then choose **File selected…** and the confirmation dialog’s **Move N files** action. Open **History**, verify the batch and filenames, then choose **Undo batch**. Inspect the generated sample folder afterward: each original file must be back at its root with unchanged bytes and `.foliogrove-history.json` must contain `[]`.
+
 ## Driving it with control-grove
 
 Preconditions: a disposable folder has at least one recognized file and an inspected JSON plan.
@@ -29,3 +33,8 @@ Preconditions: a disposable folder has at least one recognized file and an inspe
 - Applying a plan mutates files; never use a real folder.
 - The CLI skips items with a `review` shelf; this is intentional.
 - A changed, moved, or colliding file makes the batch fail safely instead of overwriting it.
+- For a 5,000-file CLI regression check, run `scripts/benchmark BINARY 5000` only
+  against a disposable generated folder. Its JSON must report 5,000 planned,
+  applied, and undone files with zero command failures; see `docs/performance.md`
+  for the reproducible baseline-build command.
+- If an undo destination is occupied, its current file stays intact. Other files in the same batch still return to their original paths, and History retains the unresolved entry for retry.

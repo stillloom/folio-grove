@@ -49,8 +49,10 @@ public enum Library {
         guard dir >= 0 else { throw GroveError("Cannot open collection " + shelf + ".") }
         defer { close(dir) }
         let (from, to, old, new) = undo ? (dir, root, file.name, file.original) : (root, dir, file.original, file.name)
-        if undo && matches(to, new, file.stamp) && !matches(from, old, file.stamp) { return }
-        guard matches(from, old, file.stamp) else { throw GroveError("File changed or moved: " + old) }
+        guard matches(from, old, file.stamp) else {
+            if undo && matches(to, new, file.stamp) { return }
+            throw GroveError("File changed or moved: " + old)
+        }
         guard renameatx_np(from, old, to, new, UInt32(RENAME_EXCL)) == 0 else {
             throw GroveError("Could not move " + old + " to " + new + ": " + String(cString: strerror(errno)))
         }
@@ -77,13 +79,19 @@ public enum Library {
     public static func undo(_ root: URL, batch id: UUID? = nil) throws {
         try locked(root) { fd, journal, batches in
             guard let i = batches.lastIndex(where: { id == nil || $0.id == id }) else { throw GroveError("No batch to restore.") }
+            var unresolved: [Proposal] = []
+            var firstError: Error?
             for file in batches[i].files.reversed() {
                 do { try move(file, root: fd, undo: true) }
-                catch { try save(batches, journal); throw error }
-                batches[i].files.removeLast()
+                catch {
+                    unresolved.append(file)
+                    firstError = firstError ?? error
+                }
             }
-            batches.remove(at: i)
+            if unresolved.isEmpty { batches.remove(at: i) }
+            else { batches[i].files = unresolved.reversed() }
             try save(batches, journal)
+            if let firstError { throw firstError }
         }
     }
 }

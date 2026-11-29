@@ -11,7 +11,7 @@ Folio Grove offers optional local readers without treating their download or run
 ## How to get to it (user POV)
 
 - In the app sidebar, select the button labeled with the current engine.
-- In the Local reader sheet, choose **Start Kev runtime**.
+- In the Local reader sheet, choose **Start Kev runtime**. The packaged app opens its launcher in Terminal so download progress and errors are visible.
 - In the same sheet, choose **Download Qwen 1.5B via Ollama**.
 
 ## Driving it with control-grove
