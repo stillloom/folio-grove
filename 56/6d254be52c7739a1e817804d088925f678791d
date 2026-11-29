@@ -1,0 +1,33 @@
+LICENSE
+  s_45175c94cc173c::t_f7bbb214189be7 1-21
+Sources/GroveCLI/CLI.swift
+  s_45175c94cc173c::t_c8218f3662d440 36-39
+Sources/GroveCore/Library.swift
+  s_45175c94cc173c::t_c15814b9c5444c 48
+  s_45175c94cc173c::t_cb65bc87496a41 62,64-65,68-69,80-82,85-86
+Sources/GroveReader/Reader.swift
+  s_45175c94cc173c::t_c8218f3662d440 92-94,97-99
+  s_45175c94cc173c::t_71c946dc375416 7-22,25-28,31-43,45-49,51
+scripts/serve-kev
+  s_45175c94cc173c::t_50b6b6de4f933b 9-16
+scripts/control-grove
+  s_45175c94cc173c::t_9ae78c00f1f34d 1-41
+scripts/toolchain
+  s_45175c94cc173c::t_338af16604e5d1 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "566d254be52c7739a1e817804d088925f678791d",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
