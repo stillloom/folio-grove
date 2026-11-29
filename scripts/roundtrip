@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+sample_json="$(scripts/control-grove sample)"
+root="$(printf '%s' "$sample_json" | /usr/bin/python3 -c 'import json, sys; print(json.load(sys.stdin)["folder"])')"
+if [[ -z "$root" || ! -d "$root" ]]; then
+  echo "Could not create CLI sample folder" >&2
+  exit 1
+fi
+trap '/bin/rm -rf "$root"' EXIT
+
+plan="$(mktemp /tmp/foliogrove-plan.XXXXXX)"
+trap '/bin/rm -rf "$root" "$plan"' EXIT
+before="$(mktemp /tmp/foliogrove-before.XXXXXX)"
+after="$(mktemp /tmp/foliogrove-after.XXXXXX)"
+trap '/bin/rm -rf "$root" "$plan" "$before" "$after"' EXIT
+manifest() {
+  /usr/bin/python3 - "$1" <<'PY'
+import hashlib
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+for path in sorted((p for p in root.iterdir() if p.is_file() and p.name != '.foliogrove-history.json'), key=lambda p: p.name):
+    print(f"{path.name}\t{hashlib.sha256(path.read_bytes()).hexdigest()}")
+PY
+}
+manifest "$root" > "$before"
+scripts/control-grove scan "$root" > "$plan"
+scripts/control-grove apply "$root" "$plan" > /dev/null
+[[ "$(scripts/control-grove history "$root")" == *'"files"'* ]]
+scripts/control-grove undo "$root" > /dev/null
+scripts/control-grove history "$root" | /usr/bin/python3 -c 'import json, sys; assert json.load(sys.stdin) == []'
+manifest "$root" > "$after"
+cmp -s "$before" "$after"
+[[ -f "$root/attachment.txt" ]]
+echo "CLI roundtrip passed"

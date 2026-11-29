@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import GroveCore
 import GroveReader
@@ -21,10 +22,15 @@ struct Workspace: View {
     @State private var included = Set<String>()
     @State private var page = "Inbox"
     @State private var query = ""
+    @State private var historyQuery = ""
     @State private var busy = false
+    @State private var operationDescription = "Reading workspace…"
     @State private var problem: String?
+    @State private var problemCameFromModel = false
     @State private var model = LocalModel.builtin
     @State private var models = false
+    @State private var launchingKev = false
+    @State private var scanner = ScanSession()
     @State private var confirm = false
     let accent = Color(red: 0.19, green: 0.39, blue: 0.29)
     var ready: [Proposal] { rows.filter { included.contains($0.id) && $0.shelf != .review } }
@@ -45,8 +51,8 @@ struct Workspace: View {
             }.padding(16).frame(minWidth: 170, idealWidth: 190).background(Color(nsColor: .controlBackgroundColor))
             VStack(alignment: .leading, spacing: 14) {
                 if let folder {
-                    Label(folder.lastPathComponent, systemImage: "folder").foregroundStyle(.secondary)
-                    HStack { Text(page).font(.system(size: 38, design: .serif)); Spacer(); Button("Refresh", systemImage: "arrow.clockwise") { load(folder) } }
+                    Label(folder.lastPathComponent, systemImage: "folder.fill").font(.headline).foregroundStyle(.secondary)
+                    HStack { Text(page).font(.system(size: 38, weight: .medium, design: .serif)); Spacer(); Button("Refresh", systemImage: "arrow.clockwise") { load(folder) }.keyboardShortcut("r") }
                     if page == "History" { historyView }
                     else {
                         TextField("Filter by name or collection", text: $query).textFieldStyle(.roundedBorder)
@@ -54,15 +60,24 @@ struct Workspace: View {
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach($rows) { $row in
                                     if (page == "Inbox" || row.shelf == .review) && (query.isEmpty || [row.name,row.original,row.shelf.rawValue].joined(separator: " ").localizedCaseInsensitiveContains(query)) {
-                                        VStack(alignment: .leading, spacing: 5) {
+                                        VStack(alignment: .leading, spacing: 6) {
                                             HStack {
-                                                Toggle("Include " + row.original, isOn: Binding(get: { included.contains(row.id) }, set: { if $0 { included.insert(row.id) } else { included.remove(row.id) } })).labelsHidden().disabled(row.shelf == .review)
+                                                Image(systemName: symbol(for: row.original)).frame(width: 20).foregroundStyle(accent)
+                                                Toggle("Select", isOn: Binding(get: { included.contains(row.id) }, set: { if $0 { included.insert(row.id) } else { included.remove(row.id) } })).disabled(row.shelf == .review)
                                                 TextField("Proposed filename", text: $row.name).font(.headline)
-                                                Picker("Collection", selection: $row.shelf) { ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.labelsHidden().frame(width: 140)
+                                                Picker("Collection", selection: $row.shelf) { ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.frame(width: 165)
+                                                Menu("Source", systemImage: "doc") {
+                                                    Button("Open") { open(row) }
+                                                    Button("Reveal in Finder") { reveal(row) }
+                                                }.menuStyle(.borderlessButton)
                                             }
                                             Text(row.original).font(.system(.caption, design: .monospaced))
                                             Text(row.reason).font(.caption).foregroundStyle(.secondary)
                                         }.padding(.vertical, 10)
+                                        .onChange(of: row.shelf) { _, shelf in
+                                            if shelf == .review { included.remove(row.id) }
+                                            else { included.insert(row.id) }
+                                        }
                                         Divider()
                                     }
                                 }
@@ -73,10 +88,14 @@ struct Workspace: View {
                     }
                 } else {
                     Spacer()
-                    VStack(alignment: .leading, spacing: 16) {
-                        Image(systemName: "folder.badge.gearshape").font(.system(size: 58, weight: .light)).foregroundStyle(accent)
-                        Text("Your filing desk").font(.system(size: 48, design: .serif))
-                        Text("Review names and collections for the loose files in a folder.").foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 18) {
+                        if let art = Bundle.main.url(forResource: "FilingDesk", withExtension: "png").flatMap({ NSImage(contentsOf: $0) }) {
+                            Image(nsImage: art).resizable().scaledToFit().frame(maxWidth: 420, maxHeight: 220).accessibilityHidden(true)
+                        } else {
+                            Image(systemName: "folder.badge.gearshape").font(.system(size: 58, weight: .light)).foregroundStyle(accent)
+                        }
+                        Text("Your filing desk").font(.system(size: 48, weight: .medium, design: .serif))
+                        Text("Review names and collections for the loose files in a folder. Nothing moves until you choose File selected.").foregroundStyle(.secondary).frame(maxWidth: 480, alignment: .leading)
                         HStack { Button("Choose folder…", action: choose).buttonStyle(.borderedProminent); Button("Try sample files") { do { load(try Sample.create()) } catch { problem = error.localizedDescription } } }
                     }
                     Spacer()
@@ -84,28 +103,33 @@ struct Workspace: View {
             }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .tint(accent).disabled(busy)
-        .overlay { if busy { ProgressView("Reading workspace…").padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) } }
-        .alert("Workspace needs attention", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") { problem = nil } } message: { Text(problem ?? "") }
+        .overlay { if busy { ProgressView(operationDescription).controlSize(.large).padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)).accessibilityAddTraits(.updatesFrequently) } }
+        .alert(problemCameFromModel ? "Local reader needs attention" : "Workspace needs attention", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            if problemCameFromModel { Button("Reader controls") { models = true } }
+            Button("OK") { problem = nil }
+        } message: { Text(problem ?? "") }
         .confirmationDialog("Move \(ready.count) selected files?", isPresented: $confirm) { Button("Move \(ready.count) files") { mutate { try Library.apply(ready, in: $0) } } }
         .sheet(isPresented: $models) { VStack(alignment: .leading, spacing: 16) {
             Text("Local reader").font(.title)
             Picker("Engine", selection: $model) { ForEach(LocalModel.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-            Text("Kev scores collection choices. Start its local runtime from the project with scripts/serve-kev. The first run downloads the weights.").textSelection(.enabled)
+            Text("Kev scores collection choices locally. Start it here; the first run downloads weights.").textSelection(.enabled)
+            Button(launchingKev ? "Starting Kev…" : "Start Kev runtime", systemImage: "play.fill", action: launchKev).disabled(launchingKev)
             Text("Qwen suggests titles and collections. Start Ollama on this Mac before downloading.")
-            Button("Download Qwen 1.5B via Ollama") { models = false; busy = true; Task { defer { busy = false }; do { try await LocalModel.downloadQwen() } catch { problem = error.localizedDescription } } }
+            Button("Download Qwen 1.5B via Ollama") { downloadQwen() }
             HStack { Spacer(); Button("Done") { models = false; if let folder { load(folder) } }.keyboardShortcut(.defaultAction) }
         }.frame(width: 420).padding(24) }
     }
     var historyView: some View {
         ScrollView { VStack(alignment: .leading, spacing: 16) {
-            if batches.isEmpty { Text("Filed batches will appear here.").foregroundStyle(.secondary) }
-            ForEach(batches.reversed()) { batch in
+            if filteredBatches.isEmpty { ContentUnavailableView(historyQuery.isEmpty ? "No filed batches" : "No matching history", systemImage: "clock.arrow.circlepath", description: Text(historyQuery.isEmpty ? "Filed batches will appear here." : "Search by filename or collection.")) }
+            ForEach(filteredBatches) { batch in
                 GroupBox { VStack(alignment: .leading, spacing: 8) {
                     HStack { Text(batch.date.formatted()).font(.headline); Spacer(); Button("Undo batch") { mutate { try Library.undo($0, batch: batch.id) } } }
-                    ForEach(batch.files) { file in Text(file.original + " → " + file.shelf.rawValue + "/" + file.name).font(.caption).textSelection(.enabled) }
+                    ForEach(batch.files.filter { matches($0, query: historyQuery) }) { file in Text(file.original + " → " + file.shelf.rawValue + "/" + file.name).font(.caption).textSelection(.enabled) }
                 }.padding(4) }
             }
         }.frame(maxWidth: .infinity, alignment: .leading) }
+        .searchable(text: $historyQuery, prompt: "Search filed history")
     }
     func choose() {
         let panel = NSOpenPanel()
@@ -113,21 +137,66 @@ struct Workspace: View {
         panel.canChooseFiles = false
         if panel.runModal() == .OK, let url = panel.url { load(url) }
     }
+    func symbol(for name: String) -> String {
+        switch URL(fileURLWithPath: name).pathExtension.lowercased() {
+        case "pdf": "doc.richtext"
+        case "jpg", "jpeg", "png", "heic", "tiff", "webp": "photo"
+        case "wav", "mp3", "aiff", "m4a", "flac": "waveform"
+        case "mov", "mp4", "mkv": "film"
+        case "zip", "gz", "7z", "tar": "archivebox"
+        default: "doc.text"
+        }
+    }
+    func matches(_ proposal: Proposal, query: String) -> Bool {
+        query.isEmpty || [proposal.name, proposal.original, proposal.shelf.rawValue].joined(separator: " ").localizedCaseInsensitiveContains(query)
+    }
+    var filteredBatches: [Batch] {
+        batches.reversed().filter { historyQuery.isEmpty || $0.date.formatted().localizedCaseInsensitiveContains(historyQuery) || $0.files.contains { matches($0, query: historyQuery) } }
+    }
+    func sourceURL(for proposal: Proposal) -> URL? {
+        guard let folder else { return nil }
+        let url = folder.appendingPathComponent(proposal.original)
+        guard FileManager.default.fileExists(atPath: url.path) else { show(GroveError("The source file is no longer in this folder: " + proposal.original)); return nil }
+        return url
+    }
+    func open(_ proposal: Proposal) { if let url = sourceURL(for: proposal) { NSWorkspace.shared.open(url) } }
+    func reveal(_ proposal: Proposal) { if let url = sourceURL(for: proposal) { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
     func mutate(_ action: (URL) throws -> Void) {
         guard let folder else { return }
-        do { try action(folder) } catch { problem = error.localizedDescription }
+        do { try action(folder) } catch { show(error) }
         load(folder)
     }
     func load(_ url: URL) {
         let engine = model
         folder = url; busy = true; rows = []; batches = []; included = []
+        operationDescription = engine == .builtin ? "Reading workspace…" : "Reading with " + engine.rawValue + "…"
         Task {
             defer { busy = false }
             do {
                 batches = try Library.history(url)
-                rows = try await Reader.scan(url, model: engine)
+                rows = try await scanner.scan(url, model: engine)
                 included = Set(rows.filter { $0.shelf != .review }.map(\.id))
-            } catch { problem = error.localizedDescription }
+            } catch { show(error, model: engine != .builtin) }
         }
     }
+    func downloadQwen() {
+        models = false; operationDescription = "Downloading Qwen 1.5B…"; busy = true
+        Task { defer { busy = false }; do { try await LocalModel.downloadQwen() } catch { show(error, model: true) } }
+    }
+    func launchKev() {
+        launchingKev = true
+        defer { launchingKev = false }
+        let files = FileManager.default
+        let bundled = Bundle.main.url(forResource: "serve-kev", withExtension: "command")
+        let source = URL(fileURLWithPath: files.currentDirectoryPath).appendingPathComponent("scripts/serve-kev")
+        guard let script = [bundled, source].compactMap({ $0 }).first(where: { files.fileExists(atPath: $0.path) }) else {
+            show(GroveError("Could not find the bundled serve-kev.command or this checkout’s scripts/serve-kev."), model: true); return
+        }
+        do {
+            let process = Process(); process.executableURL = URL(fileURLWithPath: "/bin/zsh"); process.arguments = [script.path]
+            try process.run()
+            problem = "Kev is starting in the background. Return here when its local runtime is ready."; problemCameFromModel = true
+        } catch { show(error, model: true) }
+    }
+    func show(_ error: Error, model: Bool = false) { problem = error.localizedDescription; problemCameFromModel = model }
 }
