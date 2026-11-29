@@ -33,9 +33,7 @@ public enum Reader {
             func enqueue(_ url: URL) {
                 group.addTask {
                     try Task.checkCancellation()
-                    guard !["part", "crdownload", "download", "icloud"].contains(url.pathExtension.lowercased()),
-                          (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus != .notDownloaded,
-                          let stamp = fingerprint(url) else { return nil }
+                    guard let stamp = eligibleStamp(url) else { return nil }
                     if let cached = previous[url.lastPathComponent], cached.stamp == stamp { return cached }
                     let (proposal, text) = autoreleasepool { classify(url, stamp: stamp) }
                     let result = try await model.refine(proposal, text: text)
@@ -59,20 +57,34 @@ public enum Reader {
         return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n") ?? ""
     }
 
+    /// The files that may safely be read or offered for filing.  Keep this at
+    /// the reader boundary so folder watching and scanning agree about what an
+    /// arrival is.
+    static func eligibleStamp(_ url: URL) -> Stamp? {
+        guard !url.lastPathComponent.hasPrefix("."),
+              !["part", "crdownload", "download", "icloud"].contains(url.pathExtension.lowercased()),
+              (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus != .notDownloaded,
+              let stamp = fingerprint(url) else { return nil }
+        return stamp
+    }
+
     static func classify(_ url: URL, stamp: Stamp) -> (Proposal, String) {
         let ext = url.pathExtension.lowercased()
         var text = ""
+        var coversWholeFile = false
         var shelf: Shelf = .review
         switch ext {
         case "txt", "md", "csv":
             shelf = .notes
+            coversWholeFile = stamp.size <= 32768
             if let handle = try? FileHandle(forReadingFrom: url) {
                 defer { try? handle.close() }
                 text = (try? handle.read(upToCount: 32768)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
             }
         case "pdf":
             shelf = .documents
-            if stamp.size < 32_000_000, let page = PDFDocument(url: url)?.page(at: 0) {
+            if stamp.size < 32_000_000, let document = PDFDocument(url: url), let page = document.page(at: 0) {
+                coversWholeFile = document.pageCount == 1
                 text = page.string ?? ""
                 if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    let image = page.thumbnail(of: CGSize(width: 1400, height: 1800), for: .mediaBox).cgImage(forProposedRect: nil, context: nil, hints: nil) { text = ocr(image) }
@@ -80,7 +92,10 @@ public enum Reader {
         case "jpg","jpeg","png","heic","tiff","webp":
             shelf = .pictures
             if stamp.size < 32_000_000, let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1800] as CFDictionary) { text = ocr(image) }
+               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1800] as CFDictionary) {
+                coversWholeFile = CGImageSourceGetCount(source) == 1
+                text = ocr(image)
+            }
         case "wav","mp3","aiff","m4a","flac": shelf = .audio
         case "mov","mp4","mkv": shelf = .movies
         case "zip","gz","7z","tar": shelf = .archives
@@ -102,6 +117,23 @@ public enum Reader {
             let cleaned = String(title.prefix(80)).components(separatedBy: CharacterSet(charactersIn: "/:\\").union(.controlCharacters)).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " .#"))
             if !cleaned.isEmpty && cleaned.utf8.count < 190 { name = cleaned + "." + url.pathExtension; reason += " Name from the first readable line." }
         }
-        return (Proposal(original: url.lastPathComponent, name: name, shelf: shelf, reason: reason, stamp: stamp), String(text.prefix(3600)))
+        let confident = coversWholeFile && matches.count == 1 && clearlyLabeled(title: title ?? "", text: text, shelf: shelf)
+        return (Proposal(original: url.lastPathComponent, name: name, shelf: shelf, reason: reason, stamp: stamp, isAutoFileCandidate: confident), String(text.prefix(3600)))
+    }
+
+    private static func clearlyLabeled(title: String, text: String, shelf: Shelf) -> Bool {
+        let heading: String
+        let detail: String
+        switch shelf {
+        case .finance:
+            heading = #"^(invoice|receipt|bank statement)\b"#
+            detail = #"(?im)^\s*(?:total|amount due|balance)\s*[: ]\s*[$€£₹]?\s*\d"#
+        case .travel:
+            heading = #"^(boarding pass|hotel reservation|flight itinerary)\b"#
+            detail = #"(?im)^\s*(?:flight|booking|confirmation|reservation)\s*(?:number|code|ref|#|:)\s*[: ]?\s*[A-Z0-9-]{3,}\b"#
+        default: return false
+        }
+        return title.range(of: heading, options: [.regularExpression, .caseInsensitive]) != nil
+            && text.range(of: detail, options: .regularExpression) != nil
     }
 }

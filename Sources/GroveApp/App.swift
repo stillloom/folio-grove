@@ -15,6 +15,12 @@ final class Delegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
+private actor WatchPoller {
+    private var watch: FolderWatch
+    init(watch: FolderWatch) { self.watch = watch }
+    func poll() throws -> WatchChanges? { try watch.poll() }
+}
+
 struct Workspace: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var folder: URL?
@@ -32,6 +38,16 @@ struct Workspace: View {
     @State private var models = false
     @State private var scanner = ScanSession()
     @State private var confirm = false
+    @State private var confirmedFiles: [Proposal] = []
+    @State private var watchEnabled = false
+    @State private var autoFileEnabled = false
+    @State private var watchTask: Task<Void, Never>?
+    @State private var scanTask: Task<Void, Never>?
+    @State private var workspaceGeneration = 0
+    @State private var watchGeneration = 0
+    @State private var editedNames = Set<String>()
+    @State private var editedShelves = Set<String>()
+    @State private var deselected = Set<String>()
     var accent: Color {
         colorScheme == .dark
             ? Color(red: 0.38, green: 0.72, blue: 0.52)
@@ -57,6 +73,7 @@ struct Workspace: View {
                 if let folder {
                     Label(folder.lastPathComponent, systemImage: "folder.fill").font(.headline).foregroundStyle(.secondary)
                     HStack { Text(page).font(.system(size: 38, weight: .medium, design: .serif)); Spacer(); Button("Refresh", systemImage: "arrow.clockwise") { load(folder) }.keyboardShortcut("r") }
+                    watchControls
                     if page == "History" { historyView }
                     else {
                         TextField("Filter by name or collection", text: $query).textFieldStyle(.roundedBorder)
@@ -67,10 +84,19 @@ struct Workspace: View {
                                         VStack(alignment: .leading, spacing: 6) {
                                             HStack {
                                                 Image(systemName: symbol(for: row.original)).frame(width: 20).foregroundStyle(accent)
-                                                Toggle("Select", isOn: Binding(get: { included.contains(row.id) }, set: { if $0 { included.insert(row.id) } else { included.remove(row.id) } }))
+                                                Toggle("Select", isOn: Binding(get: { included.contains(row.id) }, set: { selected in
+                                                    if selected { included.insert(row.id) } else { included.remove(row.id); deselected.insert(row.id) }
+                                                }))
                                                     .labelsHidden().fixedSize().accessibilityLabel("Select").disabled(row.shelf == .review)
-                                                TextField("Proposed filename", text: $row.name).font(.headline).frame(minWidth: 150, maxWidth: .infinity).layoutPriority(1)
-                                                Picker("Collection", selection: $row.shelf) { ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.labelsHidden().accessibilityLabel("Collection").frame(width: 135)
+                                                TextField("Proposed filename", text: Binding(get: { row.name }, set: { name in
+                                                    if name != row.name { editedNames.insert(row.id) }
+                                                    row.name = name
+                                                })).font(.headline).frame(minWidth: 150, maxWidth: .infinity).layoutPriority(1)
+                                                Picker("Collection", selection: Binding(get: { row.shelf }, set: { shelf in
+                                                    if shelf != row.shelf { editedShelves.insert(row.id) }
+                                                    row.shelf = shelf
+                                                    if shelf == .review { included.remove(row.id) } else { included.insert(row.id) }
+                                                })) { ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.labelsHidden().accessibilityLabel("Collection").frame(width: 135)
                                                 Menu {
                                                     Button("Open") { open(row) }
                                                     Button("Reveal in Finder") { reveal(row) }
@@ -79,17 +105,13 @@ struct Workspace: View {
                                             Text(row.original).font(.system(.caption, design: .monospaced))
                                             Text(row.reason).font(.caption).foregroundStyle(.secondary)
                                         }.padding(.vertical, 10)
-                                        .onChange(of: row.shelf) { _, shelf in
-                                            if shelf == .review { included.remove(row.id) }
-                                            else { included.insert(row.id) }
-                                        }
                                         Divider()
                                     }
                                 }
                             }
                             if rows.isEmpty || (page == "Needs review" && !rows.contains(where: { $0.shelf == .review })) { Text("No files to review.").padding() }
                         }
-                        HStack { Text("\(ready.count) selected across this folder").foregroundStyle(.secondary); Spacer(); Button("File selected…") { confirm = true }.buttonStyle(.borderedProminent).disabled(ready.isEmpty) }
+                        HStack { Text("\(ready.count) selected across this folder").foregroundStyle(.secondary); Spacer(); Button("File selected…") { confirmedFiles = ready; confirm = true }.buttonStyle(.borderedProminent).disabled(ready.isEmpty) }
                     }
                 } else {
                     Spacer()
@@ -113,7 +135,8 @@ struct Workspace: View {
             if problemCameFromModel { Button("Reader controls") { models = true } }
             Button("OK") { problem = nil }
         } message: { Text(problem ?? "") }
-        .confirmationDialog("Move \(ready.count) selected files?", isPresented: $confirm) { Button("Move \(ready.count) files") { mutate { try Library.apply(ready, in: $0) } } }
+        .confirmationDialog("Move \(confirmedFiles.count) selected files?", isPresented: $confirm) { Button("Move \(confirmedFiles.count) files") { mutate { try Library.apply(confirmedFiles, in: $0) } } }
+        .onDisappear { watchEnabled = false; scanTask?.cancel(); stopWatching(clearAuto: true) }
         .sheet(isPresented: $models) { VStack(alignment: .leading, spacing: 16) {
             Text("Local reader").font(.title)
             Picker("Engine", selection: $model) { ForEach(LocalModel.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
@@ -124,12 +147,35 @@ struct Workspace: View {
             HStack { Spacer(); Button("Done") { models = false; if let folder { load(folder) } }.keyboardShortcut(.defaultAction) }
         }.frame(width: 420).padding(24) }
     }
+    var watchControls: some View {
+        HStack(spacing: 14) {
+            Toggle("Watch folder for arrivals", isOn: Binding(get: { watchEnabled }, set: { enabled in
+                watchEnabled = enabled
+                if enabled { armWatch() } else { stopWatching(clearAuto: true) }
+            }))
+            .accessibilityIdentifier("watch-folder")
+            Toggle("Automatically file safe arrivals", isOn: Binding(get: { autoFileEnabled }, set: { enabled in
+                autoFileEnabled = enabled
+                // A fresh baseline means arrivals seen in review-only mode cannot be filed later.
+                if watchEnabled { armWatch() }
+            }))
+            .disabled(!watchEnabled)
+            .accessibilityIdentifier("auto-file-arrivals")
+            Text(autoFileEnabled && watchEnabled ? "New arrivals are filed only after they settle." : "New arrivals stay in review.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
     var historyView: some View {
         ScrollView { VStack(alignment: .leading, spacing: 16) {
             if filteredBatches.isEmpty { ContentUnavailableView(historyQuery.isEmpty ? "No filed batches" : "No matching history", systemImage: "clock.arrow.circlepath", description: Text(historyQuery.isEmpty ? "Filed batches will appear here." : "Search by filename or collection.")) }
             ForEach(filteredBatches) { batch in
                 GroupBox { VStack(alignment: .leading, spacing: 8) {
-                    HStack { Text(batch.date.formatted()).font(.headline); Spacer(); Button("Undo batch") { mutate { try Library.undo($0, batch: batch.id) } } }
+                    HStack {
+                        Text(batch.date.formatted()).font(.headline)
+                        if batch.wasAutomatic { Text("Auto-filed").font(.caption).foregroundStyle(.secondary) }
+                        Spacer()
+                        Button("Undo batch") { mutate(rebaselineWatch: true) { try Library.undo($0, batch: batch.id) } }
+                    }
                     ForEach(batch.files.filter { matches($0, query: historyQuery) }) { file in Text(file.original + " → " + file.shelf.rawValue + "/" + file.name).font(.caption).textSelection(.enabled) }
                 }.padding(4) }
             }
@@ -166,23 +212,134 @@ struct Workspace: View {
     }
     func open(_ proposal: Proposal) { if let url = sourceURL(for: proposal) { NSWorkspace.shared.open(url) } }
     func reveal(_ proposal: Proposal) { if let url = sourceURL(for: proposal) { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
-    func mutate(_ action: (URL) throws -> Void) {
+    func mutate(rebaselineWatch: Bool = false, _ action: (URL) throws -> Void) {
         guard let folder else { return }
+        // Restored files must be a baseline before watching resumes. Ordinary moves only
+        // remove files from the folder and do not need to discard pending arrivals.
+        if rebaselineWatch { stopWatching() }
+        workspaceGeneration &+= 1
+        scanTask?.cancel()
         do { try action(folder) } catch { show(error) }
         load(folder)
     }
-    func load(_ url: URL) {
+    func load(_ url: URL, stableArrivals: [String: Stamp] = [:], arrivalWatchGeneration: Int? = nil) {
         let engine = model
-        folder = url; busy = true; rows = []; batches = []; included = []
-        operationDescription = engine == .builtin ? "Reading workspace…" : "Reading with " + engine.rawValue + "…"
-        Task {
-            defer { busy = false }
-            do {
-                batches = try Library.history(url)
-                rows = try await scanner.scan(url, model: engine)
-                included = Set(rows.filter { $0.shelf != .review }.map(\.id))
-            } catch { show(error, model: engine != .builtin) }
+        let sameFolder = folder == url
+        workspaceGeneration &+= 1
+        let generation = workspaceGeneration
+        scanTask?.cancel()
+        if !sameFolder {
+            stopWatching()
+            watchEnabled = false
+            autoFileEnabled = false
+            rows = []
+            batches = []
+            included = []
+            editedNames = []
+            editedShelves = []
+            deselected = []
         }
+        folder = url; busy = true
+        operationDescription = engine == .builtin ? "Reading workspace…" : "Reading with " + engine.rawValue + "…"
+        let previous = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        let previouslyIncluded = included
+        let priorNameEdits = editedNames
+        let priorShelfEdits = editedShelves
+        scanTask = Task {
+            defer {
+                if folder == url, workspaceGeneration == generation {
+                    busy = false
+                    if watchEnabled, watchTask == nil { armWatch() }
+                }
+            }
+            do {
+                async let history = Library.history(url)
+                let scanned = try await scanner.scan(url, model: engine)
+                guard !Task.isCancelled, folder == url, workspaceGeneration == generation else { return }
+                let unchangedIDs = Set(scanned.compactMap { fresh in
+                    previous[fresh.id]?.stamp == fresh.stamp ? fresh.id : nil
+                })
+                let merged = scanned.map { fresh -> Proposal in
+                    guard let old = previous[fresh.id], old.stamp == fresh.stamp else { return fresh }
+                    // Preserve exactly the current user choices for unchanged files, including
+                    // user selection state, while accepting a real file replacement as fresh.
+                    var result = fresh
+                    if priorNameEdits.contains(old.id) { result.name = old.name }
+                    if priorShelfEdits.contains(old.id) { result.shelf = old.shelf }
+                    return result
+                }
+                let latestHistory = try await history
+                guard !Task.isCancelled, folder == url, workspaceGeneration == generation else { return }
+                batches = latestHistory
+                rows = merged
+                editedNames.formIntersection(unchangedIDs)
+                editedShelves.formIntersection(unchangedIDs)
+                deselected.formIntersection(unchangedIDs)
+                included = Set(merged.compactMap { row in
+                    guard row.shelf != .review else { return nil }
+                    return previouslyIncluded.contains(row.id) || previous[row.id] == nil ? row.id : nil
+                })
+                guard watchEnabled, autoFileEnabled, !models, !confirm, !stableArrivals.isEmpty,
+                      arrivalWatchGeneration == watchGeneration, model == engine,
+                      folder == url, workspaceGeneration == generation else { return }
+                let automatic = merged.filter {
+                    stableArrivals[$0.original] == $0.stamp && $0.isAutoFileCandidate
+                        && !editedNames.contains($0.id) && !editedShelves.contains($0.id) && !deselected.contains($0.id)
+                }
+                guard !automatic.isEmpty else { return }
+                try Library.apply(automatic, in: url, automatically: true)
+                guard !Task.isCancelled, folder == url, workspaceGeneration == generation else { return }
+                batches = try Library.history(url)
+                let automaticIDs = Set(automatic.map(\.id))
+                rows.removeAll { automaticIDs.contains($0.id) }
+                included.subtract(Set(automatic.map(\.id)))
+                editedNames.subtract(Set(automatic.map(\.id)))
+                editedShelves.subtract(Set(automatic.map(\.id)))
+                deselected.subtract(Set(automatic.map(\.id)))
+            } catch {
+                guard !Task.isCancelled, folder == url, workspaceGeneration == generation else { return }
+                show(error, model: engine != .builtin)
+            }
+        }
+    }
+
+    func armWatch() {
+        guard watchEnabled, let folder else { return }
+        stopWatching()
+        let generation = watchGeneration
+        watchTask = Task {
+            do {
+                let baseline = try await Task.detached(priority: .utility) { try FolderWatch(folder: folder) }.value
+                let poller = WatchPoller(watch: baseline)
+                guard watchEnabled, self.folder == folder, watchGeneration == generation else { return }
+                while !Task.isCancelled {
+                    try await Task.sleep(for: .seconds(2))
+                    guard watchEnabled, self.folder == folder, watchGeneration == generation else { return }
+                    // Do not poll while we cannot consume the result: that would mark a
+                    // stable arrival as announced while a confirmation is still on screen.
+                    guard !busy, !confirm, !models, problem == nil else { continue }
+                    if let changes = try await poller.poll() {
+                        guard !Task.isCancelled, watchEnabled, self.folder == folder, watchGeneration == generation else { return }
+                        load(folder, stableArrivals: changes.stable, arrivalWatchGeneration: generation)
+                    }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                guard watchGeneration == generation, watchEnabled, self.folder == folder else { return }
+                watchEnabled = false
+                autoFileEnabled = false
+                watchTask = nil
+                show(error)
+            }
+        }
+    }
+
+    func stopWatching(clearAuto: Bool = false) {
+        watchGeneration &+= 1
+        watchTask?.cancel()
+        watchTask = nil
+        if clearAuto { autoFileEnabled = false }
     }
     func downloadQwen() {
         models = false; operationDescription = "Downloading Qwen 1.5B…"; busy = true

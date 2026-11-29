@@ -43,7 +43,7 @@ public enum LocalModel: String, CaseIterable, Sendable {
             guard let choice = try JSONDecoder().decode(Answers.self, from: data).answers["folder"], choices.contains(choice.choice),
                   let probability = choice.probabilities[choice.choice.rawValue], (0...1).contains(probability) else { throw GroveError("Invalid Kev answer.") }
             let shelf: Shelf = probability >= 0.75 ? choice.choice : .review
-            return Proposal(original: p.original, name: p.name, shelf: shelf, reason: "Kev scored " + choice.choice.rawValue + " at " + probability.formatted(.percent.precision(.fractionLength(0))) + ". Name taken from the local reader.", stamp: p.stamp)
+            return Proposal(original: p.original, name: p.name, shelf: shelf, reason: "Kev scored " + choice.choice.rawValue + " at " + probability.formatted(.percent.precision(.fractionLength(0))) + ". Name taken from the local reader.", stamp: p.stamp, isAutoFileCandidate: p.isAutoFileCandidate && shelf == p.shelf)
         }
         let format: [String: Any] = [
             "type": "object",

@@ -5,6 +5,8 @@ public struct Batch: Codable, Identifiable, Sendable {
     public let id: UUID
     public let date: Date
     public var files: [Proposal]
+    var automatic: Bool? = nil
+    public var wasAutomatic: Bool { automatic == true }
 }
 
 public enum Library {
@@ -36,7 +38,7 @@ public enum Library {
 
     private static func matches(_ fd: Int32, _ name: String, _ stamp: Stamp) -> Bool {
         var info = stat()
-        return fstatat(fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0 && info.st_mode & S_IFMT == S_IFREG && Stamp(info) == stamp
+        return fstatat(fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0 && info.st_mode & S_IFMT == S_IFREG && info.st_flags & UInt32(SF_DATALESS) == 0 && Stamp(info) == stamp
     }
 
     private static func move(_ file: Proposal, root: Int32, undo: Bool) throws {
@@ -58,10 +60,13 @@ public enum Library {
         }
     }
 
-    public static func apply(_ files: [Proposal], in root: URL) throws {
+    public static func apply(_ files: [Proposal], in root: URL, automatically: Bool = false) throws {
         guard !files.isEmpty else { return }
+        if automatically && !files.allSatisfy(\.isAutoFileCandidate) {
+            throw GroveError("Automatic filing requires a confident local decision for every file.")
+        }
         try locked(root) { fd, journal, batches in
-            batches.append(Batch(id: UUID(), date: Date(), files: files))
+            batches.append(Batch(id: UUID(), date: Date(), files: files, automatic: automatically ? true : nil))
             let index = batches.count - 1
             try save(batches, journal)
             for (offset, file) in files.enumerated() {

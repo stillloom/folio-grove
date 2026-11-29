@@ -32,6 +32,43 @@ final class GroveTests: XCTestCase {
         return Proposal(original: name, name: renamed, shelf: shelf, reason: "test", stamp: try XCTUnwrap(fingerprint(url)))
     }
 
+    func testAutoFilingRequiresAHeadingAndCorroboratingDetails() async throws {
+        let root = try folder()
+        try file("invoice.txt", contents: "Invoice #107\nAmount due $45.00", in: root)
+        try file("ticket.txt", contents: "Boarding pass\nFlight number AA161", in: root)
+        try file("mixed.txt", contents: "Invoice #109\nAmount due $45.00\nHotel reservation", in: root)
+        try file("note.txt", contents: "Remember the invoice\nAmount due $45.00", in: root)
+        try file("excerpt.txt", contents: "Invoice #111\nAmount due $45\n" + String(repeating: " ", count: 33000) + "Hotel reservation", in: root)
+        try file("heading.txt", contents: "Receipt template", in: root)
+        let rows = try await Reader.scan(root)
+        XCTAssertEqual(Set(rows.filter(\.isAutoFileCandidate).map(\.original)), ["invoice.txt", "ticket.txt"])
+        var edited = try XCTUnwrap(rows.first(where: \.isAutoFileCandidate))
+        edited.name = "My edited filename.txt"
+        XCTAssertFalse(edited.isAutoFileCandidate)
+        let replay = try JSONDecoder().decode([Proposal].self, from: JSONEncoder().encode(rows))
+        XCTAssertTrue(replay.allSatisfy { !$0.isAutoFileCandidate })
+    }
+
+    func testAutomaticBatchIsLocalToItsFolderAndCanBeUndone() async throws {
+        let root = try folder()
+        let other = try folder()
+        let first = root.appendingPathComponent("download.txt")
+        try file("download.txt", contents: "Invoice #012\nAmount due $55", in: root)
+        let original = try Data(contentsOf: first)
+        try file("draft.md", contents: "Work in progress", in: root)
+        let scanned = try await Reader.scan(root)
+        XCTAssertThrowsError(try Library.apply(scanned, in: root, automatically: true))
+        XCTAssertTrue(try Library.history(root).isEmpty)
+        try Library.apply(scanned.filter(\.isAutoFileCandidate), in: root, automatically: true)
+        let batch = try XCTUnwrap(Library.history(root).first)
+        XCTAssertTrue(batch.wasAutomatic)
+        XCTAssertEqual(batch.files.map(\.original), ["download.txt"])
+        XCTAssertTrue(try Library.history(other).isEmpty)
+        try Library.undo(root, batch: batch.id)
+        XCTAssertEqual(try Data(contentsOf: first), original)
+        XCTAssertTrue(try Library.history(root).isEmpty)
+    }
+
     func testApplyRejectsDestinationCollisionWithoutReplacingEitherFile() throws {
         let root = try folder()
         try file("source.txt", contents: "source", in: root)
