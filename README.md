@@ -42,6 +42,8 @@ scripts/control-grove undo /path/to/files
 scripts/check
 ```
 
+To evaluate the reader, run `scripts/evaluate-reader --reader builtin --split dev`. With Kev already running, use `--reader kev`. The evaluator scans synthetic text files and rendered images in a temporary folder. It prints a JSON report with each expected and predicted shelf. See the [evaluation results and reproduction commands](docs/reader-evaluation.md).
+
 The user-path recipes and proof bar live in [`.cursor/skills/verify-grove/`](.cursor/skills/verify-grove/SKILL.md). Default operator prompt:
 
 ```text

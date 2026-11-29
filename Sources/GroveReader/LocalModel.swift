@@ -15,7 +15,8 @@ public enum LocalModel: String, CaseIterable, Sendable {
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        // Kev presents the criteria to its model in wire order.
+        request.httpBody = try JSONSerialization.data(withJSONObject: body, options: .sortedKeys)
         let (data, response) = try await session.data(for: request)
         guard let status = (response as? HTTPURLResponse)?.statusCode, (200...299).contains(status) else {
             let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String

@@ -191,6 +191,7 @@ final class GroveTests: XCTestCase {
         roots.append(root)
         let clock = ContinuousClock()
 
+        var firstColdPlan: Data?
         for trial in 1...3 {
             let session = ScanSession()
             let coldStart = clock.now
@@ -202,7 +203,13 @@ final class GroveTests: XCTestCase {
             print("Kev ScanSession trial \(trial): cold \(milliseconds(coldElapsed)) ms, warm \(milliseconds(warmElapsed)) ms")
             let encoder = JSONEncoder()
             encoder.outputFormatting = .sortedKeys
-            XCTAssertEqual(try encoder.encode(warm), try encoder.encode(cold), "Warm scan must return exactly the cold result.")
+            let coldPlan = try encoder.encode(cold)
+            XCTAssertEqual(try encoder.encode(warm), coldPlan, "Warm scan must return exactly the cold result.")
+            if let firstColdPlan {
+                XCTAssertEqual(coldPlan, firstColdPlan, "Fresh sessions must give the same Kev decisions and displayed scores.")
+            } else {
+                firstColdPlan = coldPlan
+            }
         }
 
         let session = ScanSession()

@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Evaluate Grove's checked-in reader corpus in a disposable folder.
+
+Writes one JSON report to stdout. Kev is opt-in and must already be local.
+"""
+import argparse
+import hashlib
+import json
+import os
+import pathlib
+import platform
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FIXTURES = ROOT / "Evaluation" / "fixtures"
+RENDERER = ROOT / "Evaluation" / "render.swift"
+SHELVES = {"Finance", "Travel", "Notes", "Pictures", "Audio", "Movies", "Archives", "Documents", "Needs review"}
+
+
+def die(message):
+    raise RuntimeError(message)
+
+
+def regular(path, label):
+    if path.is_symlink() or not path.is_file():
+        die(f"{label} must be a regular file: {path}")
+    return path
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def load_corpus(split):
+    manifest = regular(FIXTURES / f"{split}.json", "fixture manifest")
+    try:
+        rows = json.loads(manifest.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as error:
+        die(f"invalid fixture manifest: {error}")
+    if not isinstance(rows, list) or not rows:
+        die("fixture manifest must be a non-empty array")
+    ids = set()
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"id", "shelf", "language", "format", "text"}:
+            die("each fixture needs exactly id, shelf, language, format, text")
+        identifier = row["id"]
+        safe_id = isinstance(identifier, str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", identifier)
+        valid = (safe_id and identifier not in ids and row["shelf"] in SHELVES
+                 and isinstance(row["language"], str) and row["language"]
+                 and row["format"] in {"txt", "png"} and isinstance(row["text"], str))
+        if not valid:
+            die(f"unsafe or invalid fixture: {identifier!r}")
+        ids.add(identifier)
+    return manifest, rows
+
+
+def run_build(args):
+    return subprocess.run(args, cwd=ROOT, check=True, stdout=sys.stderr, stderr=sys.stderr)
+
+
+def resolve_binary(selected):
+    if selected is None:
+        run_build([ROOT / "scripts" / "toolchain", "swift", "build", "-c", "release", "--product", "grove"])
+        selected = ROOT / ".build" / "release" / "grove"
+    selected = regular(selected.resolve(), "grove binary")
+    if not os.access(selected, os.X_OK):
+        die(f"grove binary is not executable: {selected}")
+    return selected
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        die("Kev redirect forbidden during local evaluation")
+
+
+def kev_model():
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    url = "http://127.0.0.1:8009/v1/models"
+    try:
+        with opener.open(url, timeout=5) as response:
+            if response.geturl() != url:
+                die("Kev redirect forbidden during local evaluation")
+            payload = json.loads(response.read().decode())
+    except Exception as error:
+        die(f"Kev unavailable at 127.0.0.1:8009/v1/models: {error}")
+    if not isinstance(payload, dict) or not isinstance(payload.get("models"), list):
+        die("Kev /v1/models is invalid")
+    candidates = [model for model in payload["models"] if isinstance(model, dict)
+                  and any(model.get(key) == "kev-latest" for key in ("id", "name", "model"))]
+    if len(candidates) != 1:
+        die("Kev /v1/models has no unique kev-latest model")
+    model = candidates[0]
+    if not model.get("run"):
+        die("Kev /v1/models lacks selected model run identity")
+    fields = ("name", "run", "revision", "base", "dtype", "device", "backend", "temperature")
+    return {key: model[key] for key in fields if key in model}
+
+
+def summarize(rows):
+    total = len(rows)
+    correct = sum(row["expected"] == row["predicted"] for row in rows)
+    return {
+        "total": total,
+        "correct": correct,
+        "accuracy": correct / total if total else 0,
+        "wrong_shelf": sum(row["predicted"] not in (row["expected"], "Needs review") for row in rows),
+        "abstentions": sum(row["predicted"] == "Needs review" for row in rows),
+        "ambiguity_mistakes": sum(row["expected"] == "Needs review" and row["predicted"] != "Needs review" for row in rows),
+    }
+
+
+def render_and_scan(grove, manifest, rows, reader):
+    with tempfile.TemporaryDirectory(prefix="grove-reader-evaluation-") as temporary:
+        folder = pathlib.Path(temporary)
+        run_build([ROOT / "scripts" / "toolchain", "swift", regular(RENDERER, "fixture renderer"), manifest, folder])
+        expected = {f"{row['id']}.{row['format']}" for row in rows}
+        entries = list(folder.iterdir())
+        actual = {entry.name for entry in entries if entry.is_file() and not entry.is_symlink()}
+        if actual != expected or len(entries) != len(rows):
+            die("renderer produced missing, extra, duplicate, or unsafe fixture files")
+        flag = "--kev" if reader == "kev" else "--dry-run"
+        result = subprocess.run([grove, "scan", folder, flag], cwd=ROOT, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        die(f"grove scan failed: {result.stderr.strip()}")
+    try:
+        plan = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        die(f"grove scan did not return JSON: {error}")
+    return expected, plan
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--split", choices=("dev", "heldout"), default="dev")
+    parser.add_argument("--reader", choices=("builtin", "kev"), default="kev")
+    parser.add_argument("--binary", type=pathlib.Path)
+    args = parser.parse_args()
+
+    manifest, rows = load_corpus(args.split)
+    grove = resolve_binary(args.binary)
+    model = kev_model() if args.reader == "kev" else {"reader": "builtin"}
+    expected, plan = render_and_scan(grove, manifest, rows, args.reader)
+    if not isinstance(plan, list):
+        die("scan must return an array of proposals")
+    proposals = {proposal["original"]: proposal for proposal in plan
+                 if isinstance(proposal, dict) and isinstance(proposal.get("original"), str)}
+    if len(proposals) != len(plan) or set(proposals) != expected:
+        die("scan produced missing, extra, or duplicate proposals")
+
+    cases = []
+    for row in rows:
+        proposal = proposals[f"{row['id']}.{row['format']}"]
+        prediction = proposal.get("shelf")
+        if prediction not in SHELVES:
+            die(f"invalid shelf for {row['id']}")
+        reason = proposal.get("reason", "")
+        if args.reader == "kev" and not (isinstance(reason, str) and reason.startswith("Kev scored ")):
+            die(f"Kev did not score {row['id']}; refusing fallback")
+        cases.append({"id": row["id"], "expected": row["shelf"], "predicted": prediction,
+                      "language": row["language"], "format": row["format"], "reason": reason})
+
+    metrics = summarize(cases)
+    for key, group in (("expected", "shelf"), ("language", "language"), ("format", "format")):
+        metrics["by_" + group] = {value: summarize([case for case in cases if case[key] == value])
+                                    for value in sorted({case[key] for case in cases})}
+    report = {
+        "schema_version": 1,
+        "split": args.split,
+        "reader": args.reader,
+        "metadata": {"corpus_sha256": digest(manifest), "renderer_sha256": digest(RENDERER),
+                     "binary_sha256": digest(grove), "os": platform.platform(),
+                     "build": subprocess.check_output(["/usr/bin/sw_vers", "-buildVersion"], text=True).strip(),
+                     "model": model},
+        "cases": cases,
+        "metrics": metrics,
+    }
+    print(json.dumps(report, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (RuntimeError, subprocess.CalledProcessError) as error:
+        print(f"evaluate-reader: {error}", file=sys.stderr)
+        sys.exit(1)
