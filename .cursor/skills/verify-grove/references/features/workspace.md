@@ -15,6 +15,8 @@ Folio Grove lets a person choose a folder, inspect proposed filenames and collec
 - Launch Folio Grove and choose **Try sample files**.
 - In a terminal, run the scan command against a disposable folder.
 
+For native AX verification, identify the welcome-screen **Try sample files** button by name, then confirm the sample Inbox contains the editable **Proposed filename** controls, **Collection** pickers, a disabled **Select** control for the review-needed item, and the visible reason text. The generated fixture is the only folder this recipe may mutate.
+
 ## Driving it with control-grove
 
 Preconditions: `scripts/control-grove doctor` reports the CLI binary and OS.

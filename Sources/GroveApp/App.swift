@@ -16,6 +16,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
 }
 
 struct Workspace: View {
+    @Environment(\.colorScheme) private var colorScheme
     @State private var folder: URL?
     @State private var rows: [Proposal] = []
     @State private var batches: [Batch] = []
@@ -29,10 +30,13 @@ struct Workspace: View {
     @State private var problemCameFromModel = false
     @State private var model = LocalModel.builtin
     @State private var models = false
-    @State private var launchingKev = false
     @State private var scanner = ScanSession()
     @State private var confirm = false
-    let accent = Color(red: 0.19, green: 0.39, blue: 0.29)
+    var accent: Color {
+        colorScheme == .dark
+            ? Color(red: 0.38, green: 0.72, blue: 0.52)
+            : Color(red: 0.19, green: 0.39, blue: 0.29)
+    }
     var ready: [Proposal] { rows.filter { included.contains($0.id) && $0.shelf != .review } }
     var body: some View {
         HSplitView {
@@ -42,13 +46,13 @@ struct Workspace: View {
                     Button { page = item; query = "" } label: {
                         HStack { Image(systemName: item == "History" ? "clock.arrow.circlepath" : item == "Inbox" ? "tray" : "eyeglasses"); Text(item); Spacer()
                             if item == "Needs review" { Text(String(rows.filter { $0.shelf == .review }.count)).monospacedDigit() }
-                        }.padding(9).background(page == item ? accent.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
+                        }.padding(9).foregroundStyle(Color(nsColor: .labelColor)).background(page == item ? accent.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
                     }.buttonStyle(.plain)
                 }
                 Spacer()
                 Button { models = true } label: { Label(model.rawValue, systemImage: "cpu") }
                 Button("Choose folder…", systemImage: "folder.badge.plus", action: choose).keyboardShortcut("o")
-            }.padding(16).frame(minWidth: 170, idealWidth: 190).background(Color(nsColor: .controlBackgroundColor))
+            }.padding(16).frame(minWidth: 170, idealWidth: 200, maxWidth: 220).background(Color(nsColor: .controlBackgroundColor))
             VStack(alignment: .leading, spacing: 14) {
                 if let folder {
                     Label(folder.lastPathComponent, systemImage: "folder.fill").font(.headline).foregroundStyle(.secondary)
@@ -63,13 +67,14 @@ struct Workspace: View {
                                         VStack(alignment: .leading, spacing: 6) {
                                             HStack {
                                                 Image(systemName: symbol(for: row.original)).frame(width: 20).foregroundStyle(accent)
-                                                Toggle("Select", isOn: Binding(get: { included.contains(row.id) }, set: { if $0 { included.insert(row.id) } else { included.remove(row.id) } })).disabled(row.shelf == .review)
-                                                TextField("Proposed filename", text: $row.name).font(.headline)
-                                                Picker("Collection", selection: $row.shelf) { ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.frame(width: 165)
-                                                Menu("Source", systemImage: "doc") {
+                                                Toggle("Select", isOn: Binding(get: { included.contains(row.id) }, set: { if $0 { included.insert(row.id) } else { included.remove(row.id) } }))
+                                                    .labelsHidden().fixedSize().accessibilityLabel("Select").disabled(row.shelf == .review)
+                                                TextField("Proposed filename", text: $row.name).font(.headline).frame(minWidth: 150, maxWidth: .infinity).layoutPriority(1)
+                                                Picker("Collection", selection: $row.shelf) { ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.labelsHidden().accessibilityLabel("Collection").frame(width: 135)
+                                                Menu {
                                                     Button("Open") { open(row) }
                                                     Button("Reveal in Finder") { reveal(row) }
-                                                }.menuStyle(.borderlessButton)
+                                                } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Source").menuStyle(.borderlessButton)
                                             }
                                             Text(row.original).font(.system(.caption, design: .monospaced))
                                             Text(row.reason).font(.caption).foregroundStyle(.secondary)
@@ -113,7 +118,7 @@ struct Workspace: View {
             Text("Local reader").font(.title)
             Picker("Engine", selection: $model) { ForEach(LocalModel.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             Text("Kev scores collection choices locally. Start it here; the first run downloads weights.").textSelection(.enabled)
-            Button(launchingKev ? "Starting Kev…" : "Start Kev runtime", systemImage: "play.fill", action: launchKev).disabled(launchingKev)
+            Button("Start Kev runtime", systemImage: "play.fill", action: launchKev)
             Text("Qwen suggests titles and collections. Start Ollama on this Mac before downloading.")
             Button("Download Qwen 1.5B via Ollama") { downloadQwen() }
             HStack { Spacer(); Button("Done") { models = false; if let folder { load(folder) } }.keyboardShortcut(.defaultAction) }
@@ -184,18 +189,20 @@ struct Workspace: View {
         Task { defer { busy = false }; do { try await LocalModel.downloadQwen() } catch { show(error, model: true) } }
     }
     func launchKev() {
-        launchingKev = true
-        defer { launchingKev = false }
         let files = FileManager.default
         let bundled = Bundle.main.url(forResource: "serve-kev", withExtension: "command")
         let source = URL(fileURLWithPath: files.currentDirectoryPath).appendingPathComponent("scripts/serve-kev")
-        guard let script = [bundled, source].compactMap({ $0 }).first(where: { files.fileExists(atPath: $0.path) }) else {
+        if let bundled, files.fileExists(atPath: bundled.path) {
+            let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
+            NSWorkspace.shared.open([bundled], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+            return
+        }
+        guard files.fileExists(atPath: source.path) else {
             show(GroveError("Could not find the bundled serve-kev.command or this checkout’s scripts/serve-kev."), model: true); return
         }
         do {
-            let process = Process(); process.executableURL = URL(fileURLWithPath: "/bin/zsh"); process.arguments = [script.path]
+            let process = Process(); process.executableURL = URL(fileURLWithPath: "/bin/zsh"); process.arguments = [source.path]
             try process.run()
-            problem = "Kev is starting in the background. Return here when its local runtime is ready."; problemCameFromModel = true
         } catch { show(error, model: true) }
     }
     func show(_ error: Error, model: Bool = false) { problem = error.localizedDescription; problemCameFromModel = model }

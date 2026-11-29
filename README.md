@@ -2,7 +2,7 @@
 
 Folio Grove is a local-first macOS filing desk. Choose a folder, review proposed names and collections, then move only the files you approve. It keeps local batch history so a filing operation can be undone.
 
-Source: <https://github.com/stillloom/folio-grove>
+![Reviewing suggested names and collections for a sample folder](docs/images/grove-workspace.png)
 
 ## Run it
 
