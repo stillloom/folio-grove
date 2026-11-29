@@ -49,7 +49,7 @@ public struct GroveError: LocalizedError {
 
 public func fingerprint(_ url: URL) -> Stamp? {
     var info = stat()
-    guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
+    guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
     return Stamp(info)
 }
 

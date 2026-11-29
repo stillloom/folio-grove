@@ -38,7 +38,7 @@ public enum Library {
 
     private static func matches(_ fd: Int32, _ name: String, _ stamp: Stamp) -> Bool {
         var info = stat()
-        return fstatat(fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0 && info.st_mode & S_IFMT == S_IFREG && Stamp(info) == stamp
+        return fstatat(fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0 && info.st_mode & S_IFMT == S_IFREG && info.st_flags & UInt32(SF_DATALESS) == 0 && Stamp(info) == stamp
     }
 
     private static func move(_ file: Proposal, root: Int32, undo: Bool) throws {
