@@ -18,6 +18,12 @@ The packaged app includes `serve-kev.command` in Resources. In the Local reader 
 
 Choose **Try sample files** to review six disposable documents, including a hotel reservation that also reads like an invoice. Open History after filing to restore a batch.
 
+## Watch a folder
+
+Choose **Watch folder for arrivals** to bring settled files into the review list. This preserves edits to unchanged files. Switching folders or closing the app stops the watch.
+
+**Automatically file safe arrivals** is a separate opt-in. Only new files with a recognizable finance or travel heading and supporting details qualify. Existing files, uncertain suggestions, and model-generated titles stay available for manual review. Files that settle together appear in History as one **Auto-filed** batch. Undo restores the files and keeps them in review.
+
 ## Command line
 
 `grove` exposes reviewable JSON operations. A scan is non-mutating; inspect or edit its generated plan before applying it.

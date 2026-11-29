@@ -21,3 +21,4 @@ This is the maintained map for user-facing verification. Update the matching fea
 1. [Workspace and proposals](workspace.md)
 2. [Reviewed filing and history](filing-history.md)
 3. [Local reader launchers](local-readers.md)
+4. [Watched arrivals](watched-arrivals.md)
