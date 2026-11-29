@@ -1,0 +1,26 @@
+Tests/GroveTests/GroveTests.swift
+  s_45175c94cc173c::t_379ff71b9b8878 171-173
+  s_45175c94cc173c::t_18b30090783e8e 176,178-194
+  s_45175c94cc173c::t_0393ef8f77a995 4,143-170,174-175
+  s_45175c94cc173c::t_ddd3075c4309ff 177
+Sources/GroveCore/Library.swift
+  s_45175c94cc173c::t_5f5bc506e76e34 35,40,42,50,56-59
+  s_45175c94cc173c::t_7ea013f1095502 13-14,25-34,36-38,41,43,47-49,51-54,60,92,95,101,109,122
+  s_45175c94cc173c::t_140491214ebc9e 19,46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "3316db089270f9873a66f9bdad38450de3a7e4ac",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
