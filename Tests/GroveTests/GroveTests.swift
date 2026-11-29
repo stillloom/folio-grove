@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import CoreText
+import Darwin
 import Foundation
 import XCTest
 @testable import GroveCore
@@ -137,6 +138,58 @@ final class GroveTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("interrupted.txt")), "still at root")
         XCTAssertTrue(try Library.history(root).isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(Shelf.notes.rawValue).path))
+    }
+
+    func testJournalRejectsNamedPipeWithoutBlocking() throws {
+        let root = try folder()
+        let journal = root.appendingPathComponent(".foliogrove-history.json")
+        XCTAssertEqual(mkfifo(journal.path, 0o600), 0)
+
+        XCTAssertThrowsError(try Library.history(root))
+    }
+
+    func testJournalDoesNotFollowSymlink() throws {
+        let root = try folder()
+        let outside = try folder().appendingPathComponent("history.json")
+        let recorded = [Batch(id: UUID(), date: Date(), files: [])]
+        try JSONEncoder().encode(recorded).write(to: outside)
+        let journal = root.appendingPathComponent(".foliogrove-history.json")
+        try FileManager.default.createSymbolicLink(at: journal, withDestinationURL: outside)
+
+        XCTAssertThrowsError(try Library.history(root))
+        XCTAssertEqual(try JSONDecoder().decode([Batch].self, from: Data(contentsOf: outside)).map(\.id), recorded.map(\.id))
+    }
+
+    func testJournalIsReplacedByPrivateAtomicFile() throws {
+        let root = try folder()
+        try file("note.txt", contents: "original", in: root)
+        let plan = try proposal("note.txt", as: "kept.txt", shelf: .notes, in: root)
+
+        try Library.apply([plan], in: root)
+
+        let journal = root.appendingPathComponent(".foliogrove-history.json")
+        var info = stat()
+        XCTAssertEqual(lstat(journal.path, &info), 0)
+        XCTAssertEqual(info.st_mode & 0o777, 0o600)
+        XCTAssertEqual(try JSONDecoder().decode([Batch].self, from: Data(contentsOf: journal)).count, 1)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.contains(".foliogrove-history-") }, [])
+    }
+
+    func testJournalWriteStaysWithLockedRootAfterPathIsReplaced() throws {
+        let root = try folder()
+        let moved = root.deletingLastPathComponent().appendingPathComponent(root.lastPathComponent + "-moved")
+        roots.append(moved)
+        let recorded = [Batch(id: UUID(), date: Date(), files: [])]
+
+        try Library.locked(root) { fd, _ in
+            try FileManager.default.moveItem(at: root, to: moved)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+            try Library.save(recorded, in: fd)
+        }
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(".foliogrove-history.json").path))
+        let journal = moved.appendingPathComponent(".foliogrove-history.json")
+        XCTAssertEqual(try JSONDecoder().decode([Batch].self, from: Data(contentsOf: journal)).map(\.id), recorded.map(\.id))
     }
 
     func testScanExcludesSymlinksAndRejectsProjectFolders() async throws {

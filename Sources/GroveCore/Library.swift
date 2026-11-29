@@ -10,30 +10,54 @@ public struct Batch: Codable, Identifiable, Sendable {
 }
 
 public enum Library {
+    private static let journalName = ".foliogrove-history.json"
+
     static func valid(_ name: String) -> Bool {
         !name.isEmpty && !name.hasPrefix(".") && name.utf8.count <= 255 && name.rangeOfCharacter(from: CharacterSet(charactersIn: "/:").union(.controlCharacters)) == nil
     }
 
-    private static func locked<T>(_ root: URL, _ body: (Int32, URL, inout [Batch]) throws -> T) throws -> T {
+    static func locked<T>(_ root: URL, _ body: (Int32, inout [Batch]) throws -> T) throws -> T {
         try checkFolder(root)
         let fd = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
         guard fd >= 0 else { throw GroveError("Cannot open folder.") }
         defer { close(fd) }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw GroveError("Another sort is in progress.") }
-        let journal = root.appendingPathComponent(".foliogrove-history.json")
-        var batches: [Batch] = []
-        var info = stat()
-        if lstat(journal.path, &info) == 0 {
-            guard info.st_mode & S_IFMT == S_IFREG else { throw GroveError("Invalid history file.") }
-            batches = try JSONDecoder().decode([Batch].self, from: Data(contentsOf: journal))
-        } else if errno != ENOENT { throw POSIXError(.EACCES) }
-        return try body(fd, journal, &batches)
+        var batches = try readJournal(from: fd)
+        return try body(fd, &batches)
     }
 
-    public static func history(_ root: URL) throws -> [Batch] { try locked(root) { _, _, batches in batches } }
+    public static func history(_ root: URL) throws -> [Batch] { try locked(root) { _, batches in batches } }
 
-    private static func save(_ batches: [Batch], _ url: URL) throws {
-        try JSONEncoder().encode(batches).write(to: url, options: .atomic)
+    private static func readJournal(from root: Int32) throws -> [Batch] {
+        let journal = openat(root, journalName, O_RDONLY | O_NONBLOCK | O_NOFOLLOW)
+        if journal < 0 {
+            if errno == ENOENT { return [] }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        defer { close(journal) }
+
+        var info = stat()
+        guard fstat(journal, &info) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        guard info.st_mode & S_IFMT == S_IFREG else { throw GroveError("Invalid history file.") }
+        let data = try FileHandle(fileDescriptor: journal, closeOnDealloc: false).readToEnd() ?? Data()
+        return try JSONDecoder().decode([Batch].self, from: data)
+    }
+
+    static func save(_ batches: [Batch], in root: Int32) throws {
+        let data = try JSONEncoder().encode(batches)
+        let temporaryName = ".foliogrove-history-" + UUID().uuidString + ".tmp"
+        let temporary = openat(root, temporaryName, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+        guard temporary >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        var renamed = false
+        defer {
+            if !renamed { _ = unlinkat(root, temporaryName, 0) }
+        }
+
+        let handle = FileHandle(fileDescriptor: temporary, closeOnDealloc: true)
+        try handle.write(contentsOf: data)
+        try handle.close()
+        guard renameat(root, temporaryName, root, journalName) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        renamed = true
     }
 
     private static func matches(_ fd: Int32, _ name: String, _ stamp: Stamp) -> Bool {
@@ -65,16 +89,16 @@ public enum Library {
         if automatically && !files.allSatisfy(\.isAutoFileCandidate) {
             throw GroveError("Automatic filing requires a confident local decision for every file.")
         }
-        try locked(root) { fd, journal, batches in
+        try locked(root) { fd, batches in
             batches.append(Batch(id: UUID(), date: Date(), files: files, automatic: automatically ? true : nil))
             let index = batches.count - 1
-            try save(batches, journal)
+            try save(batches, in: fd)
             for (offset, file) in files.enumerated() {
                 do { try move(file, root: fd, undo: false) }
                 catch {
                     batches[index].files.removeSubrange(offset...)
                     if offset == 0 { batches.removeLast() }
-                    try save(batches, journal)
+                    try save(batches, in: fd)
                     throw error
                 }
             }
@@ -82,7 +106,7 @@ public enum Library {
     }
 
     public static func undo(_ root: URL, batch id: UUID? = nil) throws {
-        try locked(root) { fd, journal, batches in
+        try locked(root) { fd, batches in
             guard let i = batches.lastIndex(where: { id == nil || $0.id == id }) else { throw GroveError("No batch to restore.") }
             var unresolved: [Proposal] = []
             var firstError: Error?
@@ -95,7 +119,7 @@ public enum Library {
             }
             if unresolved.isEmpty { batches.remove(at: i) }
             else { batches[i].files = unresolved.reversed() }
-            try save(batches, journal)
+            try save(batches, in: fd)
             if let firstError { throw firstError }
         }
     }
