@@ -130,7 +130,7 @@ public enum Reader {
 
     static func ocr(_ image: CGImage) -> String {
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
+        request.recognitionLevel = .fast
         try? VNImageRequestHandler(cgImage: image).perform([request])
         return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n") ?? ""
     }
