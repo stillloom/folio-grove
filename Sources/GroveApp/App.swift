@@ -73,7 +73,7 @@ struct Workspace: View {
     var body: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 12) {
-                Label("Folio Grove", systemImage: "leaf.fill").font(.system(size: 23, weight: .semibold, design: .serif)).foregroundStyle(accent).padding(.vertical, 22)
+                HStack(spacing: 7) { brandMark(size: 30); Text("Folio Grove") }.font(.system(size: 23, weight: .semibold, design: .serif)).foregroundStyle(accent).padding(.vertical, 22)
                 ForEach(["Overview", "Inbox", "Needs review", "History"], id: \.self) { item in
                     Button { navigate(item) } label: {
                         HStack { Image(systemName: item == "Overview" ? "rectangle.grid.2x2" : item == "History" ? "clock.arrow.circlepath" : item == "Inbox" ? "tray" : "eyeglasses"); Text(item); Spacer()
@@ -129,11 +129,7 @@ struct Workspace: View {
                 } else {
                     Spacer()
                     VStack(alignment: .leading, spacing: 18) {
-                        if let art = Bundle.main.url(forResource: "FilingDesk", withExtension: "png").flatMap({ NSImage(contentsOf: $0) }) {
-                            Image(nsImage: art).resizable().scaledToFit().frame(maxWidth: 420, maxHeight: 220).accessibilityHidden(true)
-                        } else {
-                            Image(systemName: "folder.badge.gearshape").font(.system(size: 58, weight: .light)).foregroundStyle(accent)
-                        }
+                        brandMark(size: 88)
                         Text("Your filing desk").font(.system(size: 48, weight: .medium, design: .serif))
                         Text("Review names and collections for the loose files in a folder. Choose which files to move. You can undo a batch in History.").foregroundStyle(.secondary).frame(maxWidth: 480, alignment: .leading)
                         HStack { Button("Choose folder…", action: choose).buttonStyle(.borderedProminent).keyboardShortcut("o"); Button("Try sample files") { do { let sample = try Sample.create(); selectedFiles = nil; sampleFolder = sample; load(sample) } catch { problem = error.localizedDescription } } }
@@ -188,6 +184,12 @@ struct Workspace: View {
             HStack { Spacer(); Button("Done") { models = false; if let folder { load(folder) } }.keyboardShortcut(.defaultAction) }
         }.frame(width: 420).padding(24) }
     }
+    private func brandMark(size: CGFloat) -> some View {
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable().scaledToFit().frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+
     private var reviewPreview: some View {
         let reviewCount = rows.filter { $0.shelf == .review }.count
         return HStack(alignment: .firstTextBaseline, spacing: 12) {

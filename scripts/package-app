@@ -3,7 +3,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 destination="$root/dist/Folio Grove.app"
-icon_source="$root/Assets/AppIcon.png"
+icon_source="$root/Assets/FolioGrove.svg"
 
 if [[ "${1:-}" == "--help" ]]; then
   echo 'Usage: scripts/package-app — build an ad-hoc signed local macOS app at dist/Folio Grove.app.'
@@ -22,15 +22,13 @@ bin="$("$root/scripts/toolchain" swift build -c release --show-bin-path)"
 cp "$bin/FolioGrove" "$bundle/Contents/MacOS/FolioGrove"
 cp "$root/scripts/serve-kev" "$bundle/Contents/Resources/serve-kev.command"
 chmod 755 "$bundle/Contents/Resources/serve-kev.command"
-if [[ -f "$root/Assets/FilingDesk.png" ]]; then
-  cp "$root/Assets/FilingDesk.png" "$bundle/Contents/Resources/FilingDesk.png"
-fi
+sips -s format png "$icon_source" --out "$stage/AppIcon.png" >/dev/null
 
 iconset="$stage/FolioGrove.iconset"
 mkdir -p "$iconset"
 for size in 16 32 128 256 512; do
-  sips -z "$size" "$size" "$icon_source" --out "$iconset/icon_${size}x${size}.png" >/dev/null
-  sips -z "$((size * 2))" "$((size * 2))" "$icon_source" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+  sips -z "$size" "$size" "$stage/AppIcon.png" --out "$iconset/icon_${size}x${size}.png" >/dev/null
+  sips -z "$((size * 2))" "$((size * 2))" "$stage/AppIcon.png" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$iconset" -o "$bundle/Contents/Resources/FolioGrove.icns"
 
