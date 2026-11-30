@@ -1,0 +1,23 @@
+Sources/GroveApp/App.swift
+  s_12dd521cb242b3::t_5dda4bfe9e2cae 302,305-306,308,310,314
+  s_12dd521cb242b3::t_8bab22169cf7cc 414-417,420-424
+  s_12dd521cb242b3::t_3157dfa9046e19 419
+  s_12dd521cb242b3::t_dfac40162379ab 434-435
+  s_12dd521cb242b3::t_a1eebbbf3b655e 418
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "d09caacf5183535bc0909ee38f98bc8952837d33",
+  "prompts": {},
+  "sessions": {
+    "s_12dd521cb242b3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd4e2341fffe0LikaK4zUTIyq9",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
