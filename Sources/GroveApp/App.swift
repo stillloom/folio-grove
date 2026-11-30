@@ -299,19 +299,19 @@ struct Workspace: View {
     var historyView: some View {
         ScrollView { VStack(alignment: .leading, spacing: 16) {
             if filteredBatches.isEmpty { ContentUnavailableView(historyQuery.isEmpty ? "No filed batches" : "No matching history", systemImage: "clock.arrow.circlepath", description: Text(historyQuery.isEmpty ? "Filed batches will appear here." : "Search by filename or collection.")) }
-            ForEach(filteredBatches) { batch in
+            ForEach(filteredBatches) { entry in
                 GroupBox { VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(batch.date.formatted()).font(.headline)
-                        if batch.wasAutomatic { Text("Auto-filed").font(.caption).foregroundStyle(.secondary) }
+                        Text(entry.dateText).font(.headline)
+                        if entry.batch.wasAutomatic { Text("Auto-filed").font(.caption).foregroundStyle(.secondary) }
                         Spacer()
-                        Button("Undo batch") { mutate(rebaselineWatch: true) { try Library.undo($0, batch: batch.id) } }
+                        Button("Undo batch") { mutate(rebaselineWatch: true) { try Library.undo($0, batch: entry.batch.id) } }
                     }
-                    ForEach(batch.files.filter { matches($0, query: historyQuery) }) { file in
+                    ForEach(entry.batch.files.filter { matches($0, query: historyQuery) }) { file in
                         HStack {
                             Text(file.original + " → " + file.shelf.rawValue + "/" + file.name).font(.caption).textSelection(.enabled)
                             Spacer()
-                            Button("Undo file") { mutate(rebaselineWatch: true) { try Library.undo($0, batch: batch.id, file: file.original) } }
+                            Button("Undo file") { mutate(rebaselineWatch: true) { try Library.undo($0, batch: entry.batch.id, file: file.original) } }
                                 .controlSize(.small)
                         }
                     }
@@ -411,8 +411,17 @@ struct Workspace: View {
             && (selectedShelf == nil || proposal.shelf == selectedShelf)
             && matches(proposal, query: query)
     }
-    var filteredBatches: [Batch] {
-        batches.reversed().filter { historyQuery.isEmpty || $0.date.formatted().localizedCaseInsensitiveContains(historyQuery) || $0.files.contains { matches($0, query: historyQuery, includingContent: false) } }
+    private struct HistoryBatchView: Identifiable {
+        let batch: Batch
+        let dateText: String
+        var id: UUID { batch.id }
+    }
+    private var filteredBatches: [HistoryBatchView] {
+        batches.reversed().compactMap { batch in
+            let dateText = batch.date.formatted()
+            guard historyQuery.isEmpty || dateText.localizedCaseInsensitiveContains(historyQuery) || batch.files.contains(where: { matches($0, query: historyQuery, includingContent: false) }) else { return nil }
+            return HistoryBatchView(batch: batch, dateText: dateText)
+        }
     }
 
     private func updateContentMatches(for query: String) {
@@ -422,6 +431,8 @@ struct Workspace: View {
             return
         }
         searchTask = Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
             let matches = await scanner.matchingFileIDs(for: query)
             guard !Task.isCancelled, self.query == query else { return }
             contentMatches = matches
