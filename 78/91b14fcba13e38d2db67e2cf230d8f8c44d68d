@@ -1,0 +1,21 @@
+Tests/GroveTests/LargeScanPerformanceHarness.swift
+  s_45175c94cc173c::t_c8239e921f6bdf 1-33
+Sources/GroveReader/Reader.swift
+  s_45175c94cc173c::t_c8239e921f6bdf 10,20,23-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "7891b14fcba13e38d2db67e2cf230d8f8c44d68d",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
