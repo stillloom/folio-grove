@@ -1,0 +1,20 @@
+docs/scan-performance.md
+  s_45175c94cc173c::t_a66c66fe174604 55-76
+  s_45175c94cc173c::t_db44b37077cb5b 77-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "4a74bf8ac8d8c667ed5a6ed4aab6f7ecc5231239",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
