@@ -1,0 +1,19 @@
+Sources/GroveReader/Reader.swift
+  s_12dd521cb242b3::t_bf463b9b09f494 133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "4cfbd91219e3d94a856fd7e6cbab98b8e3755b21",
+  "prompts": {},
+  "sessions": {
+    "s_12dd521cb242b3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd4e2341fffe0LikaK4zUTIyq9",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
