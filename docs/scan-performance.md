@@ -52,3 +52,30 @@ faster because `ScanSession` returns the verified cached proposals; the
 candidate's 0.16 ms median difference is too small to attribute confidently.
 The complete machine-readable report was emitted during the run rather than
 committed, because it includes transient host timing data.
+
+## Scan experiments on November 30, 2026
+
+Each comparison used release builds on the same Apple silicon Mac and five
+alternating pairs. The baseline reader is the one shipped at `c1b9a93`.
+A cold scan starts a fresh scan session. A warm scan immediately rescans the
+same files in that session. The OS file cache was left enabled.
+
+| Workload and change | Baseline cold | Candidate cold | Baseline warm | Candidate warm |
+| --- | ---: | ---: | ---: | ---: |
+| 2,400 text files, cache the displayed order | 137.4 ms | 141.1 ms | 99.5 ms | 98.1 ms |
+| 24 text files, increase concurrent Kev requests from three to six | 683.6 ms | 669.1 ms | 3.06 ms | 3.18 ms |
+
+The built-in workload created 1,200 invoice files and 1,200 itinerary files.
+The candidate reused its ordered rows when all source stamps and the reader
+were unchanged. Both scans had to return all 2,400 original names in the same
+order. Warm baseline trials ranged from 96.8 to 114.2 ms, and candidate trials
+ranged from 94.4 to 103.5 ms.
+
+The Kev workload used 12 invoices and 12 itineraries and verified that every
+cold proposal came from the local model. Cold baseline trials ranged from
+647.9 to 905.0 ms, and candidate trials ranged from 655.6 to 847.9 ms.
+The existing three-file OCR benchmark cannot exercise six concurrent requests.
+
+Neither experiment produced a consistent gain large enough to justify
+retaining more cached state or doubling the potential number of simultaneous
+image reads. Both were discarded.
