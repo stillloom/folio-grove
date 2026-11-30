@@ -24,7 +24,7 @@ Use **Try sample files** from the welcome screen; it creates the fixture. In **I
 
 With the app frontmost, open a disposable folder using Command-O. Command-2 opens **Needs review** and Command-1 returns to **Inbox**. Edit a proposed name, press Command-L and use the native menu to choose a collection for an ambiguous file. Press Command-Return to review the move. Escape must dismiss the confirmation with the directory intact. Repeat and confirm. Command-3 opens **History**. With history search cleared, Option-Command-Z restores the latest batch.
 
-For a collision, pre-create one proposed destination under its collection. Verify that the alert names the conflicting path, the existing file retains its bytes, and the proposal can be renamed and retried. If earlier moves in that batch succeeded, verify the alert count and check History for those moves. Repeat appearance checks with app-scoped light and dark launches. Capture only the app window.
+For a collision, pre-create one proposed destination under its collection. Verify that the alert names the conflicting path, the existing file retains its bytes, and the proposal can be renamed and retried. If the reviewed plan itself repeats a source or collection/name destination, verify the alert appears before any file moves and History stays empty. If earlier moves in that batch succeeded, verify the alert count and check History for those moves. Repeat appearance checks with app-scoped light and dark launches. Capture only the app window.
 
 ## Driving it with control-grove
 

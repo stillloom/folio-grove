@@ -1,5 +1,6 @@
 import AppKit
 import GroveCore
+import GroveReader
 
 /// A Finder Services request is deliberately constrained to one direct folder.
 /// Grove's review and undo records are folder-scoped, so accepting files from
@@ -47,14 +48,7 @@ final class FinderSelectionInbox: ObservableObject {
         }
 
         let files = urls.map(\.standardizedFileURL)
-        guard files.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) && fingerprint($0) != nil }) else {
-            throw GroveError("Folio Grove can review only local regular files.")
-        }
-        guard let folder = files.first?.deletingLastPathComponent(),
-              files.allSatisfy({ $0.deletingLastPathComponent() == folder }) else {
-            throw GroveError("Select files from one folder so Folio Grove can review them together.")
-        }
-        try checkFolder(folder)
+        let folder = try Reader.folderForSelection(files)
         return FinderSelectionRequest(folder: folder, fileNames: Set(files.map(\.lastPathComponent)))
     }
 }

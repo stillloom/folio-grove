@@ -36,10 +36,12 @@ Preconditions: `scripts/control-grove doctor` reports the CLI binary and OS.
 - `scan` does not create a file plan; redirect stdout to a JSON file when preparing a reviewed apply.
 - iCloud files not downloaded locally are skipped.
 - The app uses the selected folder’s contents, so do not point it at a shared or personal directory.
-- Finder Service accepts only local regular files from one non-project folder; it cannot review a mixed-folder selection in one request.
+- Finder Service accepts only local regular files from one non-project folder; it rejects a mixed-folder selection or any selection containing a hidden file, unfinished download, or unavailable placeholder.
 
 ## Duplicate inspection and Quick Look
 
 In a disposable folder, create two differently named text files with the same bytes and a third of the same size with different contents. On Overview choose **Find duplicates…**. Only the identical pair should appear. Close the sheet, open a collection, and choose **Quick Look** from a row’s source menu. Confirm the preview shows the original file. Compare the folder contents and hashes before and after both actions.
 
 On the packaged welcome screen, check that the sidebar and welcome mark show the same three parallel stripes as the Finder icon in both appearance modes.
+
+Open a folder, start a move confirmation, then invoke the Finder service on a smaller selection from that same folder. Verify the old confirmation closes and only the new selection can be filed. If the new scan fails, the previous rows must be cleared.
