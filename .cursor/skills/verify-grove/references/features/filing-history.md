@@ -8,16 +8,17 @@ Folio Grove moves only reviewed proposals, writes a local batch history, and can
 - `filing.exclude-review`: retain `review` proposals in place.
 - `history.list`: show a completed batch.
 - `history.undo`: restore a batch to its original location and name.
+- `history.undo-file`: restore one file from a batch without disturbing the other recorded files.
 
 ## How to get to it (user POV)
 
 - In the app, include proposals and choose **Move selected…**, then confirm the move.
-- In the app, open **History** and choose **Undo batch**.
+- In the app, open **History** and choose **Undo batch**, or choose **Undo file** beside one recorded file.
 - In a terminal, scan, inspect, apply, list history, and undo a disposable folder.
 
 ## Native accessibility recipe
 
-Use **Try sample files** from the welcome screen; it creates the fixture. In **Inbox**, use an item’s **Collection** picker to resolve the disabled review item, edit its **Proposed filename**, then choose **Move selected…** and the confirmation dialog’s **Move N files** action. Open **History**, verify the batch and filenames, then choose **Undo batch**. Inspect the generated sample folder afterward: each original file must be back at its root with unchanged bytes and `.foliogrove-history.json` must contain `[]`.
+Use **Try sample files** from the welcome screen; it creates the fixture. In **Inbox**, use an item’s **Collection** picker to resolve the disabled review item, edit its **Proposed filename**, then choose **Move selected…** and the confirmation dialog’s **Move N files** action. Open **History**, verify the batch and filenames, then choose **Undo file** beside one item. Confirm that item is back at the root while the other listed files remain filed and the batch now lists only those remaining files. Choose **Undo batch** to restore the rest. Inspect the generated sample folder afterward: each original file must be back at its root with unchanged bytes and `.foliogrove-history.json` must contain `[]`.
 
 ## Keyboard and recovery
 

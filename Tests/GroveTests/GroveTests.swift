@@ -135,6 +135,39 @@ final class GroveTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("first.txt").path))
     }
 
+    func testUndoingOneFileKeepsTheRestOfItsBatchInHistory() throws {
+        let root = try folder()
+        try file("first.txt", contents: "one", in: root)
+        try file("second.txt", contents: "two", in: root)
+        let first = try proposal("first.txt", as: "first-kept.txt", shelf: .notes, in: root)
+        let second = try proposal("second.txt", as: "second-kept.txt", shelf: .finance, in: root)
+
+        try Library.apply([first, second], in: root)
+        let batch = try XCTUnwrap(Library.history(root).first)
+
+        try Library.undo(root, batch: batch.id, file: first.original)
+
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("first.txt")), "one")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent(Shelf.finance.rawValue).appendingPathComponent("second-kept.txt").path))
+        XCTAssertEqual(try XCTUnwrap(Library.history(root).first).files.map(\.original), [second.original])
+    }
+
+    func testUndoingOneFileLeavesHistoryUntouchedWhenItsOriginalNameConflicts() throws {
+        let root = try folder()
+        try file("note.txt", contents: "original", in: root)
+        let note = try proposal("note.txt", as: "kept.txt", shelf: .notes, in: root)
+        try Library.apply([note], in: root)
+        let batch = try XCTUnwrap(Library.history(root).first)
+        try file("note.txt", contents: "new destination", in: root)
+
+        XCTAssertThrowsError(try Library.undo(root, batch: batch.id, file: note.original)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("retry Undo batch"))
+        }
+
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("note.txt")), "new destination")
+        XCTAssertEqual(try XCTUnwrap(Library.history(root).first).files.map(\.original), [note.original])
+    }
+
     func testUndoRecoversAnIntentRecordedBeforeItsCollectionExists() throws {
         let root = try folder()
         try file("interrupted.txt", contents: "still at root", in: root)
@@ -231,6 +264,16 @@ final class GroveTests: XCTestCase {
         XCTAssertEqual(results.first(where: { $0.original == "flight.pdf" })?.shelf, .travel)
     }
 
+    func testScanSessionLimitsFinderReviewToSelectedNames() async throws {
+        let root = try folder()
+        try file("selected.txt", contents: "Garden receipt\nAmount due $42", in: root)
+        try file("not-selected.txt", contents: "Flight itinerary\nFlight number FG42", in: root)
+
+        let results = try await ScanSession().scan(root, fileNames: ["selected.txt"])
+
+        XCTAssertEqual(results.map(\.original), ["selected.txt"])
+    }
+
     func testOCRReadsRenderedReceiptText() throws {
         let size = NSSize(width: 1600, height: 500)
         let image = NSImage(size: size)
@@ -242,6 +285,36 @@ final class GroveTests: XCTestCase {
         image.unlockFocus()
         let text = Reader.ocr(try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))).lowercased()
         XCTAssertTrue(text.contains("invoice"), "Expected Vision OCR to read rendered invoice text, got: \(text)")
+    }
+
+    func testPhotoSceneNamesOnlyClearAndUnambiguousLabels() {
+        XCTAssertEqual(PhotoScene.suggestion(from: [.init(identifier: "beach", confidence: 0.96)]), "Beach photo")
+        XCTAssertEqual(PhotoScene.suggestion(from: [.init(identifier: "animal/dog", confidence: 0.94)]), "Dog photo")
+        XCTAssertNil(PhotoScene.suggestion(from: [.init(identifier: "beach", confidence: 0.87)]))
+        XCTAssertNil(PhotoScene.suggestion(from: [
+            .init(identifier: "beach", confidence: 0.95),
+            .init(identifier: "ocean", confidence: 0.89)
+        ]))
+        XCTAssertNil(PhotoScene.suggestion(from: [.init(identifier: "unfamiliar-object", confidence: 0.99)]))
+        XCTAssertNil(PhotoScene.suggestion(from: [
+            .init(identifier: "unfamiliar-object", confidence: 0.99),
+            .init(identifier: "beach", confidence: 0.96)
+        ]))
+    }
+
+    func testPhotoSceneSuggestionNeverMakesAnImageAutoFileCandidate() throws {
+        let root = try folder()
+        let image = NSImage(size: NSSize(width: 24, height: 24))
+        image.lockFocus()
+        NSColor.systemBlue.setFill()
+        NSBezierPath(rect: NSRect(x: 0, y: 0, width: 24, height: 24)).fill()
+        image.unlockFocus()
+        let data = try XCTUnwrap(image.tiffRepresentation)
+        try data.write(to: root.appendingPathComponent("camera.tiff"))
+
+        let result = Reader.classify(root.appendingPathComponent("camera.tiff"), stamp: try XCTUnwrap(fingerprint(root.appendingPathComponent("camera.tiff"))))
+        XCTAssertEqual(result.0.shelf, .pictures)
+        XCTAssertFalse(result.0.isAutoFileCandidate)
     }
 
     func testReaderCacheKeepsLocalExtractionOnlyForUnchangedFiles() async throws {
@@ -280,6 +353,20 @@ final class GroveTests: XCTestCase {
         XCTAssertTrue(deleted.isEmpty)
     }
 
+    func testSearchUsesCachedExtractedTextForNaturalLanguageQueries() async throws {
+        let root = try folder()
+        try file("boarding-pass.txt", contents: "Flight itinerary\nFlight number FG42\nDestination: Tokyo", in: root)
+        try file("garden-notes.txt", contents: "Buy more compost for the tomatoes", in: root)
+
+        let session = ScanSession()
+        _ = try await session.scan(root)
+
+        let flightMatches = await session.matchingFileIDs(for: "find my flight to Tokyo")
+        let compostMatches = await session.matchingFileIDs(for: "compost")
+        XCTAssertEqual(flightMatches, ["boarding-pass.txt"])
+        XCTAssertEqual(compostMatches, ["garden-notes.txt"])
+    }
+
     func testKevScanSessionColdWarmCacheAndInvalidation() async throws {
         guard ProcessInfo.processInfo.environment["GROVE_TEST_KEV"] == "1" else {
             throw XCTSkip("Set GROVE_TEST_KEV=1 to exercise the local Kev model.")
@@ -311,11 +398,31 @@ final class GroveTests: XCTestCase {
 
         let session = ScanSession()
         let beforeRows = try await session.scan(root, model: .kev)
-        let before = try XCTUnwrap(beforeRows.first { $0.original == "download-01.txt" })
-        try "\nUpdated after cache warmup".appendLine(to: root.appendingPathComponent("download-01.txt"))
+        let before = try XCTUnwrap(beforeRows.first { $0.original == "download-2048.txt" })
+        try "\nUpdated after cache warmup".appendLine(to: root.appendingPathComponent("download-2048.txt"))
         let changedRows = try await session.scan(root, model: .kev)
-        let changed = try XCTUnwrap(changedRows.first { $0.original == "download-01.txt" })
+        let changed = try XCTUnwrap(changedRows.first { $0.original == "download-2048.txt" })
         XCTAssertNotEqual(changed.stamp, before.stamp, "Changed file must not reuse the cached proposal.")
+    }
+
+    func testSampleCreatesFreshFictionalFolderWithRecognizedAndReviewableFiles() async throws {
+        let first = try Sample.create()
+        let second = try Sample.create()
+        roots += [first, second]
+
+        XCTAssertNotEqual(first, second)
+        XCTAssertTrue(first.path.hasPrefix(FileManager.default.temporaryDirectory.path))
+        XCTAssertEqual(
+            Set(try FileManager.default.contentsOfDirectory(atPath: first.path)),
+            Set(["download-2048.txt", "hotel-confirmation.txt", "garden-notes.md", "bookshop-receipt.txt", "weekend-itinerary.txt", "travel-expense-question.txt"])
+        )
+
+        let proposals = try await Reader.scan(first)
+        XCTAssertEqual(proposals.count, 6)
+        XCTAssertEqual(proposals.first(where: { $0.original == "download-2048.txt" })?.shelf, .finance)
+        XCTAssertEqual(proposals.first(where: { $0.original == "hotel-confirmation.txt" })?.shelf, .travel)
+        XCTAssertEqual(proposals.first(where: { $0.original == "garden-notes.md" })?.shelf, .notes)
+        XCTAssertEqual(proposals.first(where: { $0.original == "travel-expense-question.txt" })?.shelf, .review)
     }
 
     private func writePDF(_ text: String, to url: URL) throws {

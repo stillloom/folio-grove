@@ -10,10 +10,10 @@ public actor ScanSession {
     private var generation = 0
     public init() {}
 
-    public func scan(_ folder: URL, model: LocalModel = .builtin) async throws -> [Proposal] {
+    public func scan(_ folder: URL, fileNames: Set<String>? = nil, model: LocalModel = .builtin) async throws -> [Proposal] {
         generation += 1
         let scanGeneration = generation
-        let entries = try await Reader.scan(folder, model: model, previous: root == folder ? cache : [:])
+        let entries = try await Reader.scan(folder, model: model, previous: root == folder ? cache : [:], fileNames: fileNames)
         try Task.checkCancellation()
         if scanGeneration == generation {
             root = folder
@@ -21,13 +21,28 @@ public actor ScanSession {
         }
         return Reader.rows(from: entries)
     }
+
+    /// Searches the text already extracted by the most recent scan. This never
+    /// reads the folder or asks a local model to run again.
+    public func matchingFileIDs(for query: String) -> Set<String> {
+        Reader.matchingFileIDs(in: cache, query: query)
+    }
 }
 
 struct ReaderCacheEntry: Sendable {
     let source: Proposal
     let text: String
+    let searchTerms: Set<String>
     let model: LocalModel
     let proposal: Proposal
+
+    init(source: Proposal, text: String, model: LocalModel, proposal: Proposal) {
+        self.source = source
+        self.text = text
+        self.searchTerms = Reader.searchTerms(in: text)
+        self.model = model
+        self.proposal = proposal
+    }
 }
 
 public enum Reader {
@@ -44,8 +59,8 @@ public enum Reader {
         rows(from: try await scan(root, model: model, previous: [:]))
     }
 
-    static func scan(_ root: URL, model: LocalModel, previous: [String: ReaderCacheEntry]) async throws -> [String: ReaderCacheEntry] {
-        let files = try checkedFiles(in: root)
+    static func scan(_ root: URL, model: LocalModel, previous: [String: ReaderCacheEntry], fileNames: Set<String>? = nil) async throws -> [String: ReaderCacheEntry] {
+        let files = try checkedFiles(in: root).filter { fileNames?.contains($0.lastPathComponent) ?? true }
         var entries: [String: ReaderCacheEntry] = [:]
         typealias File = (url: URL, stamp: Stamp, cached: ReaderCacheEntry?)
         var pending: [File] = []
@@ -92,6 +107,27 @@ public enum Reader {
             .sorted { $0.original.localizedStandardCompare($1.original) == .orderedAscending }
     }
 
+    /// Returns files containing every meaningful word in a natural-language
+    /// query. Filler words such as "to" and "my" do not make a local content
+    /// search miss an otherwise relevant document.
+    static func matchingFileIDs(in entries: [String: ReaderCacheEntry], query: String) -> Set<String> {
+        let terms = searchTerms(in: query)
+        guard !terms.isEmpty else { return Set(entries.keys) }
+        return Set(entries.compactMap { name, entry in
+            terms.isSubset(of: entry.searchTerms) ? name : nil
+        })
+    }
+
+    static func searchTerms(in text: String) -> Set<String> {
+        let ignored: Set<String> = [
+            "a", "an", "and", "are", "at", "find", "for", "from", "get", "i", "in", "is", "it",
+            "locate", "my", "of", "on", "or", "please", "show", "the", "this", "to", "with", "you"
+        ]
+        return Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }
+            .map(String.init)
+            .filter { $0.count > 1 && !ignored.contains($0) })
+    }
+
     static func ocr(_ image: CGImage) -> String {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
@@ -113,6 +149,7 @@ public enum Reader {
     static func classify(_ url: URL, stamp: Stamp) -> (Proposal, String) {
         let ext = url.pathExtension.lowercased()
         var text = ""
+        var sceneName: String?
         var coversWholeFile = false
         var shelf: Shelf = .review
         switch ext {
@@ -137,6 +174,9 @@ public enum Reader {
                let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1800] as CFDictionary) {
                 coversWholeFile = CGImageSourceGetCount(source) == 1
                 text = ocr(image)
+                if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    sceneName = PhotoScene.suggestion(for: image)
+                }
             }
         case "wav","mp3","aiff","m4a","flac": shelf = .audio
         case "mov","mp4","mkv": shelf = .movies
@@ -151,7 +191,7 @@ public enum Reader {
             }
         }
         let title = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { $0.count >= 4 }
-        var reason = shelf == .review ? "Unrecognized file type. Choose a collection to file it." : "Filed by its ." + ext + " extension."
+        var reason = shelf == .review ? "Unrecognized file type. Choose a collection to file it." : "Suggested " + shelf.rawValue + " from the ." + ext + " extension."
         if matches.count == 1, let (category, evidence) = matches.first {
             shelf = category
             reason = "Matched “" + evidence + "” in the file."
@@ -160,6 +200,9 @@ public enum Reader {
         if let title {
             let cleaned = String(title.prefix(80)).components(separatedBy: CharacterSet(charactersIn: "/:\\").union(.controlCharacters)).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " .#"))
             if !cleaned.isEmpty && cleaned.utf8.count < 190 { name = cleaned + "." + url.pathExtension; reason += " Name from the first readable line." }
+        } else if let sceneName {
+            name = sceneName + "." + url.pathExtension
+            reason += " Name from a confident on-device scene label."
         }
         let confident = coversWholeFile && matches.count == 1 && clearlyLabeled(title: title ?? "", text: text, shelf: shelf)
         return (Proposal(original: url.lastPathComponent, name: name, shelf: shelf, reason: reason, stamp: stamp, isAutoFileCandidate: confident), String(text.prefix(3600)))

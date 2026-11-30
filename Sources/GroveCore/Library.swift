@@ -132,4 +132,18 @@ public enum Library {
             }
         }
     }
+
+    /// Restores one recorded file and removes only that file from its batch.
+    public static func undo(_ root: URL, batch id: UUID, file original: String) throws {
+        try locked(root) { fd, batches in
+            guard let batchIndex = batches.firstIndex(where: { $0.id == id }),
+                  let fileIndex = batches[batchIndex].files.firstIndex(where: { $0.original == original }) else {
+                throw GroveError("No file to restore.")
+            }
+            try move(batches[batchIndex].files[fileIndex], root: fd, undo: true)
+            batches[batchIndex].files.remove(at: fileIndex)
+            if batches[batchIndex].files.isEmpty { batches.remove(at: batchIndex) }
+            try save(batches, in: fd)
+        }
+    }
 }
