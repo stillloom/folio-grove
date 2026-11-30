@@ -30,7 +30,65 @@ Five paired release trials alternated the starting revision on a Mac with an M4 
 
 The same fixture in five alternating pairs of **CLI processes**, including startup and JSON output, took a median **338.27 ms** (328.58–819.99) at the original implementation and **159.11 ms** (150.43–170.02) after this pass. Original names, proposed names, shelves and explanations matched for all 2,400 rows. The original reader had no session cache.
 
-The final implementation checks project markers and gathers visible entries from one listing. It prefetches the hidden flag. It asks for cloud download status once per candidate during eligibility checks. Prefetching that status for the entire directory as well made both scans slower in a discarded trial. Local extraction and OCR can be reused when the reader engine changes. [Local model timings](scan-performance.md)
+The final implementation checks project markers and gathers visible entries from one listing. It prefetches the hidden flag. Eligibility is one `lstat` per candidate: a dataless cloud placeholder is rejected by its `SF_DATALESS` flag, without a separate Foundation request for download status. Local extraction and OCR can be reused when the reader engine changes. [Local model timings](scan-performance.md)
+
+## Eligibility and history, 5,000 text files
+
+Measured 2026-11-30 on the same 14-core Apple-silicon host. The baseline was
+built from `b52558d`; the candidate was this branch. Both were release CLI
+binaries. The folder held 5,000 files named `file-00000.txt` through
+`file-04999.txt` and no history journal. Seven paired trials alternated the
+binary order; the operating-system file cache stayed warm. Every scan returned
+byte-identical JSON (SHA-256 `9fdb6b1370b434e98a1770eb1a48b42e8ab91c2170e198a92eee34f4d2fe7106`)
+and every history command returned the same empty array.
+
+| Operation | Baseline `b52558d` | Candidate |
+| --- | ---: | ---: |
+| `scan --dry-run` | 380.48 ms (350.90--981.33) | 190.72 ms (178.86--299.23) |
+| `history` | 17.38 ms (16.83--18.94) | 4.92 ms (4.53--5.96) |
+
+The scan no longer asks Foundation for every candidate's cloud download
+status; the `lstat` in the fingerprint already rejects dataless placeholders.
+The built-in reader also skips the post-classification stat, because no local
+model call intervenes after the stamp was taken. `Library.history` now opens,
+locks and validates the journal without enumerating the folder for project
+markers; apply and undo still take the full loose-files gate. The journal
+checks are unchanged: a regular, non-dataless, non-symlink file opened relative
+to the locked directory.
+
+`FolderWatch` runs the same eligibility function every two seconds. In the same
+audit harness, eligibility over this 5,000-file folder fell from about 166 ms
+to about 9 ms; including the shared directory listing, a snapshot falls from
+about 176 ms to about 19 ms. The watch interval and refresh behavior are
+unchanged.
+
+## Image and scanned-page OCR
+
+The built-in reader now asks Vision for `.fast` recognition instead of
+`.accurate` when a PDF page has no text layer or an image is read. Both
+settings produced the same shelf decisions and reasons on both checked-in
+evaluation splits:
+
+| Split | Accurate correct | Fast correct |
+| --- | ---: | ---: |
+| `dev` | 6 / 20 | 6 / 20 |
+| `heldout` | 5 / 20 | 5 / 20 |
+
+The full scan plans differed for two image fixtures, where `.accurate` kept
+the typographic arrow in a proposed filename and `.fast` produced `->`. No
+other proposed name, shelf, or reason changed. Reproduce with
+`scripts/evaluate-reader --reader builtin --split dev` (and `heldout`) against
+each binary.
+
+Five-run medians on rendered test pages, measured with Vision directly:
+
+| Page | Accurate | Fast |
+| --- | ---: | ---: |
+| 1600×500, two 96 pt lines | 65.04 ms | 18.54 ms |
+| 1400×1800, 24 lines at 28 pt | 239.99 ms | 81.29 ms |
+
+The evaluation corpus is small and its PNGs are clean typeset images. Inspect
+the evaluation report before changing the recognition level again.
 
 ## Historical batch filing benchmark
 
