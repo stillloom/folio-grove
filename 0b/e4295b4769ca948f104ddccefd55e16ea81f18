@@ -1,0 +1,23 @@
+Tests/GroveTests/GroveTests.swift
+  s_12dd521cb242b3::t_281bd5e7327af8 232-238
+Sources/GroveCore/Library.swift
+  s_12dd521cb242b3::t_1a8f0fffd12b26 17-22,31
+Sources/GroveReader/Reader.swift
+  s_12dd521cb242b3::t_0cfd7e6bace221 92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "0be4295b4769ca948f104ddccefd55e16ea81f18",
+  "prompts": {},
+  "sessions": {
+    "s_12dd521cb242b3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd4e2341fffe0LikaK4zUTIyq9",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
