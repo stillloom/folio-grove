@@ -16,9 +16,15 @@ scripts/control-grove open
 
 The packaged app includes `serve-kev.command` in Resources. In the Local reader sheet choose **Start Kev runtime**. Kev runs only on `127.0.0.1:8009`; its first launch downloads its pinned runtime and model weights, and needs `uv`, Git, and Apple silicon.
 
-Choose **Try sample files** to review six disposable documents, including a hotel reservation that also reads like an invoice. Open History after filing to restore a batch.
+Choose **Try sample files** for a disposable practice folder. **Overview** groups the proposed destinations and shows sample filenames in each. Select a card to compare original and proposed filenames side by side, change a destination, or open Quick Look. Choose **Sort** to review the count before moving anything. In History you can restore one file or the entire batch.
 
-The **Workspace** menu lists keyboard shortcuts. Use ⌘1 for Inbox, ⌘2 for Needs review, and ⌘3 for History. While editing a filename, press ⌘L to choose its collection or ⇧⌘Return to toggle its selection. Press ⌘Return to review the selected files before moving them. In History, clear the search and press ⌥⌘Z to undo the latest batch.
+**Find duplicates…** compares the contents of files in the current preview. Search in the Inbox also matches text already extracted locally from documents and images.
+
+## Review from Finder
+
+Select one or more local files from the same loose-file folder in Finder, then choose **Services → Review Selected Files in Folio Grove**. Grove opens that folder and shows only the files you selected; it proposes names and collections, but does not move anything until you confirm **Move selected…**. The service rejects folders, aliases, downloads that are not available locally, project folders, and selections that span folders.
+
+The **Workspace** menu lists keyboard shortcuts. Use ⌘0 for Overview, ⌘1 for Inbox, ⌘2 for Needs review, and ⌘3 for History. While editing a filename, press ⌘L to choose its collection or ⇧⌘Return to toggle its selection. Press ⌘Return to review the selected files before moving them. In History, clear the search and press ⌥⌘Z to undo the latest batch.
 
 ## Watch a folder
 

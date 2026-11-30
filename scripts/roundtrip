@@ -34,5 +34,5 @@ scripts/control-grove undo "$root" > /dev/null
 scripts/control-grove history "$root" | /usr/bin/python3 -c 'import json, sys; assert json.load(sys.stdin) == []'
 manifest "$root" > "$after"
 cmp -s "$before" "$after"
-[[ -f "$root/attachment.txt" ]]
+[[ -f "$root/travel-expense-question.txt" ]]
 echo "CLI roundtrip passed"

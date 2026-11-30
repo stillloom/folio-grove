@@ -18,6 +18,9 @@ struct WorkspaceCommands: Commands {
     @FocusedValue(\.workspaceActions) private var actions
     var body: some Commands {
         CommandMenu("Workspace") {
+            Button("Overview") { actions?.navigate("Overview") }
+                .keyboardShortcut("0")
+                .disabled(actions == nil)
             ForEach(Array(["Inbox", "Needs review", "History"].enumerated()), id: \.offset) { index, page in
                 Button(page) { actions?.navigate(page) }
                     .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
