@@ -1,0 +1,21 @@
+docs/performance.md
+  s_12dd521cb242b3::t_238e37dd6ae54c 87-88
+  s_12dd521cb242b3::t_e49910e118af0c 33-58,64-86,89-91
+  s_12dd521cb242b3::t_cc46548fc23b87 59-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "30c6eee183140a8c6c9052fef24e92a5d0f27042",
+  "prompts": {},
+  "sessions": {
+    "s_12dd521cb242b3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd4e2341fffe0LikaK4zUTIyq9",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
