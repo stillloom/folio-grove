@@ -11,13 +11,19 @@ Folio Grove moves only reviewed proposals, writes a local batch history, and can
 
 ## How to get to it (user POV)
 
-- In the app, include proposals and choose **File selected…**, then confirm the move.
+- In the app, include proposals and choose **Move selected…**, then confirm the move.
 - In the app, open **History** and choose **Undo batch**.
 - In a terminal, scan, inspect, apply, list history, and undo a disposable folder.
 
 ## Native accessibility recipe
 
-Use **Try sample files** from the welcome screen; it creates the fixture. In **Inbox**, use an item’s **Collection** picker to resolve the disabled review item, edit its **Proposed filename**, then choose **File selected…** and the confirmation dialog’s **Move N files** action. Open **History**, verify the batch and filenames, then choose **Undo batch**. Inspect the generated sample folder afterward: each original file must be back at its root with unchanged bytes and `.foliogrove-history.json` must contain `[]`.
+Use **Try sample files** from the welcome screen; it creates the fixture. In **Inbox**, use an item’s **Collection** picker to resolve the disabled review item, edit its **Proposed filename**, then choose **Move selected…** and the confirmation dialog’s **Move N files** action. Open **History**, verify the batch and filenames, then choose **Undo batch**. Inspect the generated sample folder afterward: each original file must be back at its root with unchanged bytes and `.foliogrove-history.json` must contain `[]`.
+
+## Keyboard and recovery
+
+With the app frontmost, open a disposable folder using Command-O. Command-2 opens **Needs review** and Command-1 returns to **Inbox**. Edit a proposed name, press Command-L and use the native menu to choose a collection for an ambiguous file. Press Command-Return to review the move. Escape must dismiss the confirmation with the directory intact. Repeat and confirm. Command-3 opens **History**. With history search cleared, Option-Command-Z restores the latest batch.
+
+For a collision, pre-create one proposed destination under its collection. Verify that the alert names the conflicting path, the existing file retains its bytes, and the proposal can be renamed and retried. If earlier moves in that batch succeeded, verify the alert count and check History for those moves. Repeat appearance checks with app-scoped light and dark launches. Capture only the app window.
 
 ## Driving it with control-grove
 

@@ -76,6 +76,10 @@ public enum Library {
             throw GroveError("File changed or moved: " + old)
         }
         guard renameatx_np(from, old, to, new, UInt32(RENAME_EXCL)) == 0 else {
+            if errno == EEXIST {
+                if undo { throw GroveError("“" + new + "” already exists in this folder. Move or rename the existing file, then retry Undo batch in History.") }
+                throw GroveError("“" + shelf + "/" + new + "” already exists. Change the proposed filename for “" + old + "”, then try again.")
+            }
             throw GroveError("Could not move " + old + " to " + new + ": " + String(cString: strerror(errno)))
         }
     }
@@ -95,6 +99,9 @@ public enum Library {
                     batches[index].files.removeSubrange(offset...)
                     if offset == 0 { batches.removeLast() }
                     try save(batches, in: fd)
+                    if offset > 0 {
+                        throw GroveError("Filed " + String(offset) + " of " + String(files.count) + " files. You can undo those moves in History.\n\n" + error.localizedDescription)
+                    }
                     throw error
                 }
             }
@@ -113,10 +120,16 @@ public enum Library {
                     firstError = firstError ?? error
                 }
             }
+            let restored = batches[i].files.count - unresolved.count
             if unresolved.isEmpty { batches.remove(at: i) }
             else { batches[i].files = unresolved.reversed() }
             try save(batches, in: fd)
-            if let firstError { throw firstError }
+            if let firstError {
+                if restored > 0 {
+                    throw GroveError(String(restored) + " restored. " + String(unresolved.count) + " still in History.\n\n" + firstError.localizedDescription)
+                }
+                throw firstError
+            }
         }
     }
 }

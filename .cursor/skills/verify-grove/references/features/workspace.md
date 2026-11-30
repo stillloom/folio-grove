@@ -11,11 +11,13 @@ Folio Grove lets a person choose a folder, inspect proposed filenames and collec
 
 ## How to get to it (user POV)
 
-- Launch Folio Grove and choose **Choose folder…** from the welcome screen or sidebar.
+- Launch Folio Grove and choose **Choose folder…** on the welcome screen, or from the sidebar once a folder is open.
 - Launch Folio Grove and choose **Try sample files**.
 - In a terminal, run the scan command against a disposable folder.
 
 For native AX verification, identify the welcome-screen **Try sample files** button by name, then confirm the sample Inbox contains the editable **Proposed filename** controls, **Collection** pickers, a disabled **Select** control for the review-needed item, and the visible reason text. The generated fixture is the only folder this recipe may mutate.
+
+Use the **Workspace** menu to find the page and filing shortcuts. Enter a filter with zero matches and verify the empty state. Clear the filter to restore the original rows. Selection, collection and source-action accessibility labels identify the original filename.
 
 ## Driving it with control-grove
 

@@ -18,6 +18,8 @@ The packaged app includes `serve-kev.command` in Resources. In the Local reader 
 
 Choose **Try sample files** to review six disposable documents, including a hotel reservation that also reads like an invoice. Open History after filing to restore a batch.
 
+The **Workspace** menu lists keyboard shortcuts. Use ⌘1 for Inbox, ⌘2 for Needs review, and ⌘3 for History. While editing a filename, press ⌘L to choose its collection or ⇧⌘Return to toggle its selection. Press ⌘Return to review the selected files before moving them. In History, clear the search and press ⌥⌘Z to undo the latest batch.
+
 ## Watch a folder
 
 Choose **Watch folder for arrivals** to bring settled files into the review list. This preserves edits to unchanged files. Switching folders or closing the app stops the watch.
