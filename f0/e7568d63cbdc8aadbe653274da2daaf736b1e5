@@ -1,0 +1,100 @@
+Sources/GroveApp/DuplicateResults.swift
+  s_45175c94cc173c::t_ce6d2035229324 1-44
+Sources/GroveCore/DuplicateInspector.swift
+  s_45175c94cc173c::t_32dd289838f1ab 1-11,13-137
+  s_45175c94cc173c::t_bcff35a1c5c443 12
+.cursor/skills/verify-grove/references/features/filing-history.md
+  s_45175c94cc173c::t_d9f74367b9d04c 11,16,21
+scripts/package-app
+  s_45175c94cc173c::t_bff52d305bf15d 5,14-17,29,65-81
+  s_45175c94cc173c::t_92cd6fa3672b9e 55-60
+  s_45175c94cc173c::t_697abd5a018e35 36
+Sources/GroveApp/WorkspaceCommands.swift
+  s_45175c94cc173c::t_c2a6e860739f6a 21-23
+Sources/GroveApp/App.swift
+  s_45175c94cc173c::t_f2751ef09e1de0 221,223-224,247-248,256,260
+  s_45175c94cc173c::t_a4c74e0d5e91f4 159-160,379-382,387-388
+  s_45175c94cc173c::t_2e037dedeb5d79 72,127
+  s_45175c94cc173c::t_d38ba9296c70bb 95,389,478
+  s_45175c94cc173c::t_cc965ef0050039 44-45,105-107,278,401-405,412-425
+  s_45175c94cc173c::t_89f16aa3d5009d 104,110,113,191-220,222,225-246,249-255,257-259,261,263-277
+  s_45175c94cc173c::t_c737a56a1398a4 77,79,96-102,455
+  s_45175c94cc173c::t_18aba62e6b9659 10
+  s_45175c94cc173c::t_16ecb7c6168adb 46,112,118
+  s_45175c94cc173c::t_5769a607f5b578 56,146-157,262
+  s_45175c94cc173c::t_81a9a7e38da30f 140
+  s_45175c94cc173c::t_9c5971c7fc3bab 308-315
+  s_45175c94cc173c::t_aa025abbf03abf 362-372
+  s_45175c94cc173c::t_5c2c6201f63fbe 180,453-454,496
+  s_45175c94cc173c::t_b972d681b82e3c 8,11-15,17-18,32,35,37
+  s_45175c94cc173c::t_8f960a3cdcfa71 479
+  s_45175c94cc173c::t_e9508b7e341893 38,85,93-94,173,323,356,383-386
+  s_45175c94cc173c::t_382ae693ed937f 359,406-409,456
+  s_45175c94cc173c::t_627f4aa65fb4c4 139
+.cursor/skills/verify-grove/references/features/workspace.md
+  s_45175c94cc173c::t_03638a3cf75771 11,18,32,39
+  s_45175c94cc173c::t_13378ee8c25dcf 15,20
+  s_45175c94cc173c::t_6aa4b915d9e769 22
+  s_45175c94cc173c::t_d694e3bb310f9f 30
+  s_45175c94cc173c::t_81a9a7e38da30f 16
+  s_45175c94cc173c::t_c2c394dbbf23cd 40-43
+Sources/GroveApp/CollectionOverview.swift
+  s_45175c94cc173c::t_b6bd44757a3d87 40-44,75-87
+  s_45175c94cc173c::t_33c54925ee0144 8
+  s_45175c94cc173c::t_22eabcfdfb5c70 1-7,9-21,23-39,45-71,73,88-125
+  s_45175c94cc173c::t_ce6d2035229324 74
+  s_45175c94cc173c::t_60fa8604279097 22,72
+Tests/GroveTests/DuplicateInspectorTests.swift
+  s_45175c94cc173c::t_32dd289838f1ab 1-68
+Sources/GroveReader/Reader.swift
+  s_45175c94cc173c::t_1f7dabf205de0f 123-124
+  s_45175c94cc173c::t_d694e3bb310f9f 152,177-179,203-205
+  s_45175c94cc173c::t_22eabcfdfb5c70 194
+  s_45175c94cc173c::t_fb3c7d99087c17 13,16,62-63
+  s_45175c94cc173c::t_6ea6079de62307 24-29,35,38-45,110-122,125-129
+  s_45175c94cc173c::t_b19c4332919e6b 130
+Sources/GroveCore/Library.swift
+  s_45175c94cc173c::t_053f8367aa3834 135-148
+scripts/roundtrip
+  s_45175c94cc173c::t_ce6d2035229324 37
+README.md
+  s_45175c94cc173c::t_021c81eb2fb859 19,21-22,27
+  s_45175c94cc173c::t_03638a3cf75771 23-26
+Sources/GroveApp/FinderService.swift
+  s_45175c94cc173c::t_584b694bdc695d 1,3-6,9-21,23-34,39-60
+  s_45175c94cc173c::t_e9508b7e341893 7-8
+  s_45175c94cc173c::t_4e3f78788b59f6 22,35-36
+  s_45175c94cc173c::t_18aba62e6b9659 2,37-38
+Sources/GroveReader/PhotoScene.swift
+  s_45175c94cc173c::t_f6be5778173495 40,42-43,48
+  s_45175c94cc173c::t_d694e3bb310f9f 1-39,41,44-47,49-57
+Sources/GroveApp/FilePreview.swift
+  s_45175c94cc173c::t_5769a607f5b578 1-17
+Sources/GroveReader/Sample.swift
+  s_45175c94cc173c::t_81a9a7e38da30f 3-6,9-10,12-22
+Tests/GroveTests/GroveTests.swift
+  s_45175c94cc173c::t_f6be5778173495 299-302
+  s_45175c94cc173c::t_d38ba9296c70bb 401-402,404
+  s_45175c94cc173c::t_5a1217cf47a7d3 138-170
+  s_45175c94cc173c::t_6ea6079de62307 356-363,368-369
+  s_45175c94cc173c::t_d694e3bb310f9f 290-298,303-319
+  s_45175c94cc173c::t_81a9a7e38da30f 408-427
+  s_45175c94cc173c::t_b6202b9f743a8d 267-276
+  s_45175c94cc173c::t_272b574120bfa6 364-367
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "f0e7568d63cbdc8aadbe653274da2daaf736b1e5",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
