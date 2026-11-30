@@ -132,7 +132,7 @@ struct Workspace: View {
                         brandMark(size: 88)
                         Text("Your filing desk").font(.system(size: 48, weight: .medium, design: .serif))
                         Text("Review names and collections for the loose files in a folder. Choose which files to move. You can undo a batch in History.").foregroundStyle(.secondary).frame(maxWidth: 480, alignment: .leading)
-                        HStack { Button("Choose folder…", action: choose).buttonStyle(.borderedProminent).keyboardShortcut("o"); Button("Try sample files") { do { let sample = try Sample.create(); selectedFiles = nil; sampleFolder = sample; load(sample) } catch { problem = error.localizedDescription } } }
+                        HStack { Button("Choose folder…", action: choose).buttonStyle(.borderedProminent).keyboardShortcut("o"); Button("Try sample files") { do { let sample = try Sample.create(); sampleFolder = sample; openWorkspace(sample) } catch { problem = error.localizedDescription } } }
                         Text("Start with six disposable, fictional files. Every try opens a fresh temporary folder.").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -362,15 +362,9 @@ struct Workspace: View {
     }
     private func confirmFiling() {
         let selection = ready
-        var destinations = Set<String>()
-        for file in selection {
-            let path = file.shelf.rawValue + "/" + file.name
-            let key = path.precomposedStringWithCanonicalMapping.lowercased()
-            guard destinations.insert(key).inserted else {
-                show(GroveError("Two selected files would both become “" + path + "”. Edit one proposed name or deselect a file before sorting."))
-                return
-            }
-        }
+        guard let folder else { return }
+        do { try Library.validate(selection, in: folder) }
+        catch { show(error); return }
         confirmedFiles = selection
         confirm = true
     }
@@ -378,7 +372,7 @@ struct Workspace: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        if panel.runModal() == .OK, let url = panel.url { selectedFiles = nil; load(url) }
+        if panel.runModal() == .OK, let url = panel.url { openWorkspace(url) }
     }
 
     private func openFinderSelection(_ request: FinderSelectionRequest) {
@@ -386,10 +380,17 @@ struct Workspace: View {
         handledFinderRequest = request.id
         watchEnabled = false
         stopWatching(clearAuto: true)
-        selectedFiles = request.fileNames
-        load(request.folder)
+        confirm = false
+        confirmedFiles = []
+        openWorkspace(request.folder, files: request.fileNames)
         navigate("Inbox")
     }
+    private func openWorkspace(_ url: URL, files: Set<String>? = nil) {
+        let scopeChanged = selectedFiles != files
+        selectedFiles = files
+        load(url, scopeChanged: scopeChanged)
+    }
+
     func symbol(for name: String) -> String {
         switch URL(fileURLWithPath: name).pathExtension.lowercased() {
         case "pdf": "doc.richtext"
@@ -442,13 +443,18 @@ struct Workspace: View {
         do { try action(folder) } catch { show(error) }
         load(folder)
     }
-    func load(_ url: URL, stableArrivals: [String: Stamp] = [:], arrivalWatchGeneration: Int? = nil) {
+    func load(_ url: URL, scopeChanged: Bool = false, stableArrivals: [String: Stamp] = [:], arrivalWatchGeneration: Int? = nil) {
         let engine = model
-        let sameFolder = folder == url
         workspaceGeneration &+= 1
         let generation = workspaceGeneration
         scanTask?.cancel()
-        if !sameFolder {
+        if folder != url || scopeChanged {
+            confirm = false
+            confirmedFiles = []
+            previewFile = nil
+            query = ""
+            historyQuery = ""
+            problem = nil
             stopWatching()
             watchEnabled = false
             autoFileEnabled = false

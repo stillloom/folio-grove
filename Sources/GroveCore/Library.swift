@@ -61,9 +61,13 @@ public enum Library {
         return fstatat(fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0 && info.st_mode & S_IFMT == S_IFREG && info.st_flags & UInt32(SF_DATALESS) == 0 && Stamp(info) == stamp
     }
 
-    private static func move(_ file: Proposal, root: Int32, undo: Bool) throws {
+    private static func validateNames(_ file: Proposal) throws {
         guard isValidFilename(file.name), isValidFilename(file.original), file.shelf != .review,
               URL(fileURLWithPath: file.name).pathExtension == URL(fileURLWithPath: file.original).pathExtension else { throw GroveError("Choose a valid filename with the original extension and a collection.") }
+    }
+
+    private static func move(_ file: Proposal, root: Int32, undo: Bool) throws {
+        if undo { try validateNames(file) }
         let shelf = file.shelf.rawValue
         if !undo && mkdirat(root, shelf, 0o755) != 0 && errno != EEXIST { throw POSIXError(.EACCES) }
         let dir = openat(root, shelf, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
@@ -84,11 +88,30 @@ public enum Library {
         }
     }
 
+    /// Reject plan conflicts that are knowable before recording an intent or moving a file.
+    public static func validate(_ files: [Proposal], in root: URL) throws {
+        let caseSensitive = try root.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames == true
+        func key(_ name: String) -> String { caseSensitive ? name : name.lowercased() }
+        var originals = Set<String>()
+        var destinations = Set<String>()
+        for file in files {
+            try validateNames(file)
+            guard originals.insert(key(file.original)).inserted else {
+                throw GroveError("The filing plan lists “" + file.original + "” more than once. Review the plan and try again.")
+            }
+            let destination = file.shelf.rawValue + "/" + file.name
+            guard destinations.insert(key(destination)).inserted else {
+                throw GroveError("The filing plan uses “" + destination + "” more than once. Change one proposed filename or collection, then try again.")
+            }
+        }
+    }
+
     public static func apply(_ files: [Proposal], in root: URL, automatically: Bool = false) throws {
         guard !files.isEmpty else { return }
         if automatically && !files.allSatisfy(\.isAutoFileCandidate) {
             throw GroveError("Automatic filing requires a confident local decision for every file.")
         }
+        try validate(files, in: root)
         try locked(root) { fd, batches in
             batches.append(Batch(id: UUID(), date: Date(), files: files, automatic: automatically ? true : nil))
             let index = batches.count - 1

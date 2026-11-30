@@ -86,6 +86,34 @@ final class GroveTests: XCTestCase {
         XCTAssertTrue(try Library.history(root).isEmpty)
     }
 
+    func testApplyRejectsPlanWithDuplicateDestinationBeforeMovingAnything() throws {
+        let root = try folder()
+        try file("first.txt", contents: "first", in: root)
+        try file("second.txt", contents: "second", in: root)
+        let first = try proposal("first.txt", as: "kept.txt", shelf: .notes, in: root)
+        let second = try proposal("second.txt", as: "kept.txt", shelf: .notes, in: root)
+
+        XCTAssertThrowsError(try Library.apply([first, second], in: root))
+
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("first.txt")), "first")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("second.txt")), "second")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(Shelf.notes.rawValue).path))
+        XCTAssertTrue(try Library.history(root).isEmpty)
+    }
+
+    func testApplyRejectsPlanWithDuplicateSourceBeforeMovingAnything() throws {
+        let root = try folder()
+        try file("source.txt", contents: "source", in: root)
+        let first = try proposal("source.txt", as: "first.txt", shelf: .notes, in: root)
+        let second = try proposal("source.txt", as: "second.txt", shelf: .notes, in: root)
+
+        XCTAssertThrowsError(try Library.apply([first, second], in: root))
+
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("source.txt")), "source")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(Shelf.notes.rawValue).path))
+        XCTAssertTrue(try Library.history(root).isEmpty)
+    }
+
     func testApplyRejectsStaleFileAndDoesNotCreateHistory() throws {
         let root = try folder()
         try file("note.txt", contents: "first", in: root)
@@ -231,6 +259,17 @@ final class GroveTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(".foliogrove-history.json").path))
         let journal = moved.appendingPathComponent(".foliogrove-history.json")
         XCTAssertEqual(try JSONDecoder().decode([Batch].self, from: Data(contentsOf: journal)).map(\.id), recorded.map(\.id))
+    }
+
+    func testFinderSelectionRejectsWholeRequestWhenOneFileIsIneligible() throws {
+        let root = try folder()
+        let good = root.appendingPathComponent("receipt.txt")
+        try file("receipt.txt", contents: "Receipt", in: root)
+        XCTAssertEqual(try Reader.folderForSelection([good]).path, root.path)
+        for name in [".hidden", "receipt.PART", "pending.crdownload", "cloud.icloud"] {
+            try file(name, contents: "Incomplete", in: root)
+            XCTAssertThrowsError(try Reader.folderForSelection([good, root.appendingPathComponent(name)]))
+        }
     }
 
     func testScanExcludesSymlinksAndRejectsProjectFolders() async throws {
