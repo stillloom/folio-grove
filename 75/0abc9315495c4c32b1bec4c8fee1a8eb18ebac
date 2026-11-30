@@ -1,0 +1,21 @@
+.cursor/skills/verify-grove/references/features/workspace.md
+  s_45175c94cc173c::t_edada8c383d383 45
+Assets/FolioGrove.svg
+  s_45175c94cc173c::t_dbd139102cc8d9 2-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "750abc9315495c4c32b1bec4c8fee1a8eb18ebac",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
