@@ -1,0 +1,35 @@
+Sources/GroveCore/Library.swift
+  s_45175c94cc173c::t_9074cc248d9256 67,91,95-97,100-102,104-108
+  s_45175c94cc173c::t_49bd02f9043610 64,68-70,92-94,98-99,103,114
+Tests/GroveTests/GroveTests.swift
+  s_45175c94cc173c::t_41169be45b006e 104-116
+  s_45175c94cc173c::t_1967b5ba1c0782 264-274
+  s_45175c94cc173c::t_4388c1ab3c994d 89-103
+Sources/GroveReader/FinderSelection.swift
+  s_45175c94cc173c::t_1967b5ba1c0782 1-17
+Sources/GroveApp/App.swift
+  s_45175c94cc173c::t_8737c4d1a7ef30 135,365-367,375,383-385,388-393,446,451-457
+.cursor/skills/verify-grove/references/features/filing-history.md
+  s_45175c94cc173c::t_41169be45b006e 27
+Sources/GroveApp/FinderService.swift
+  s_45175c94cc173c::t_790118abf780eb 3
+  s_45175c94cc173c::t_1967b5ba1c0782 51
+.cursor/skills/verify-grove/references/features/workspace.md
+  s_45175c94cc173c::t_f518402bee7257 39,46-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.2",
+  "base_commit_sha": "2216d9627af63e6bb05059d69159f957735ee7c0",
+  "prompts": {},
+  "sessions": {
+    "s_45175c94cc173c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22870-8825-76d2-97ac-b0f2843f011e",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "sanskar <sanskarfc@gmail.com>"
+    }
+  }
+}
