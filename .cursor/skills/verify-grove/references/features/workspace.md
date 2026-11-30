@@ -41,3 +41,5 @@ Preconditions: `scripts/control-grove doctor` reports the CLI binary and OS.
 ## Duplicate inspection and Quick Look
 
 In a disposable folder, create two differently named text files with the same bytes and a third of the same size with different contents. On Overview choose **Find duplicates…**. Only the identical pair should appear. Close the sheet, open a collection, and choose **Quick Look** from a row’s source menu. Confirm the preview shows the original file. Compare the folder contents and hashes before and after both actions.
+
+On the packaged welcome screen, check that the sidebar and welcome mark match the Finder icon in both appearance modes.
