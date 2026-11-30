@@ -89,7 +89,7 @@ public enum Reader {
                         (source, text) = autoreleasepool { classify(work.url, stamp: work.stamp) }
                     }
                     let result = try await model.refine(source, text: text)
-                    guard fingerprint(work.url) == work.stamp else { return nil }
+                    guard model == .builtin || fingerprint(work.url) == work.stamp else { return nil }
                     return (work.url.lastPathComponent, ReaderCacheEntry(source: source, text: text, model: model, proposal: result))
                 }
             }
@@ -141,7 +141,6 @@ public enum Reader {
     static func eligibleStamp(_ url: URL) -> Stamp? {
         guard !url.lastPathComponent.hasPrefix("."),
               !["part", "crdownload", "download", "icloud"].contains(url.pathExtension.lowercased()),
-              (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus != .notDownloaded,
               let stamp = fingerprint(url) else { return nil }
         return stamp
     }

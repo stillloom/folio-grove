@@ -229,6 +229,13 @@ final class GroveTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode([Batch].self, from: Data(contentsOf: outside)).map(\.id), recorded.map(\.id))
     }
 
+    func testHistoryReadsJournalWithoutTheLooseFilesGate() throws {
+        let root = try folder()
+        try file("Package.swift", contents: "// package marker", in: root)
+
+        XCTAssertTrue(try Library.history(root).isEmpty)
+    }
+
     func testJournalIsReplacedByPrivateAtomicFile() throws {
         let root = try folder()
         try file("note.txt", contents: "original", in: root)

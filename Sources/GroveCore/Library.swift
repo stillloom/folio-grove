@@ -14,6 +14,12 @@ public enum Library {
 
     static func locked<T>(_ root: URL, _ body: (Int32, inout [Batch]) throws -> T) throws -> T {
         try checkFolder(root)
+        return try openLocked(root, body)
+    }
+
+    private static func openLocked<T>(_ root: URL, _ body: (Int32, inout [Batch]) throws -> T) throws -> T {
+        var info = stat()
+        guard lstat(root.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { throw GroveError("Choose a local directory.") }
         let fd = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
         guard fd >= 0 else { throw GroveError("Cannot open folder.") }
         defer { close(fd) }
@@ -22,7 +28,7 @@ public enum Library {
         return try body(fd, &batches)
     }
 
-    public static func history(_ root: URL) throws -> [Batch] { try locked(root) { _, batches in batches } }
+    public static func history(_ root: URL) throws -> [Batch] { try openLocked(root) { _, batches in batches } }
 
     private static func readJournal(from root: Int32) throws -> [Batch] {
         let journal = openat(root, journalName, O_RDONLY | O_NONBLOCK | O_NOFOLLOW)
