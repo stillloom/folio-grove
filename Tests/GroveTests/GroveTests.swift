@@ -77,7 +77,10 @@ final class GroveTests: XCTestCase {
         try FileManager.default.createDirectory(at: finance, withIntermediateDirectories: true)
         try file("target.txt", contents: "existing", in: finance)
 
-        XCTAssertThrowsError(try Library.apply([try proposal("source.txt", as: "target.txt", shelf: .finance, in: root)], in: root))
+        XCTAssertThrowsError(try Library.apply([try proposal("source.txt", as: "target.txt", shelf: .finance, in: root)], in: root)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("Finance/target.txt"))
+            XCTAssertTrue(error.localizedDescription.contains("Change the proposed filename"))
+        }
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("source.txt")), "source")
         XCTAssertEqual(try String(contentsOf: finance.appendingPathComponent("target.txt")), "existing")
         XCTAssertTrue(try Library.history(root).isEmpty)
@@ -104,7 +107,10 @@ final class GroveTests: XCTestCase {
         try Library.apply([unaffected, plan], in: root)
         try file("note.txt", contents: "new destination", in: root)
 
-        XCTAssertThrowsError(try Library.undo(root))
+        XCTAssertThrowsError(try Library.undo(root)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("1 restored"))
+            XCTAssertTrue(error.localizedDescription.contains("retry Undo batch"))
+        }
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("note.txt")), "new destination")
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent(Shelf.notes.rawValue).appendingPathComponent("kept.txt")), "original")
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("other.txt")), "another file")
@@ -119,7 +125,9 @@ final class GroveTests: XCTestCase {
         let second = try proposal("second.txt", as: "second-kept.txt", shelf: .notes, in: root)
         try file("second.txt", contents: "stale", in: root)
 
-        XCTAssertThrowsError(try Library.apply([first, second], in: root))
+        XCTAssertThrowsError(try Library.apply([first, second], in: root)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("Filed 1 of 2"))
+        }
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("first.txt").path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent(Shelf.notes.rawValue).appendingPathComponent("first-kept.txt").path))
         XCTAssertEqual(try XCTUnwrap(Library.history(root).first).files.map(\.original), ["first.txt"])
