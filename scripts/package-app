@@ -5,9 +5,22 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 destination="$root/dist/Folio Grove.app"
 icon_source="$root/Assets/FolioGrove.svg"
 
-if [[ "${1:-}" == "--help" ]]; then
-  echo 'Usage: scripts/package-app — build an ad-hoc signed local macOS app at dist/Folio Grove.app.'
-  exit 0
+notarize=0
+case "${1:-}" in
+  --help)
+    echo 'Usage: scripts/package-app [--notarize]'
+    echo '  Builds dist/Folio Grove.app. Signs with the first "Developer ID Application" identity'
+    echo '  (override with GROVE_SIGN_IDENTITY), else ad-hoc. --notarize submits to Apple and staples,'
+    echo '  using the notarytool keychain profile in GROVE_NOTARY_PROFILE (default: folio-grove-notary).'
+    exit 0 ;;
+  --notarize) notarize=1 ;;
+  "") ;;
+  *) echo "Unknown option $1" >&2; exit 1 ;;
+esac
+
+identity="${GROVE_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ {print $2; exit}')}"
+if (( notarize )) && [[ -z "$identity" || "$identity" == "-" ]]; then
+  echo "--notarize needs a Developer ID Application identity" >&2; exit 1
 fi
 
 test -f "$icon_source" || { echo "Missing $icon_source" >&2; exit 1; }
@@ -59,8 +72,19 @@ cat > "$bundle/Contents/Info.plist" <<'EOF'
 </dict></plist>
 EOF
 
-codesign --force --sign - --timestamp=none "$bundle" >/dev/null
+if [[ -n "$identity" && "$identity" != "-" ]]; then
+  codesign --force --sign "$identity" --options runtime --timestamp "$bundle" >/dev/null
+else
+  codesign --force --sign - --timestamp=none "$bundle" >/dev/null
+fi
 codesign --verify --deep --strict "$bundle"
+if (( notarize )); then
+  archive="$stage/FolioGrove.zip"
+  ditto -c -k --keepParent "$bundle" "$archive"
+  xcrun notarytool submit "$archive" --keychain-profile "${GROVE_NOTARY_PROFILE:-folio-grove-notary}" --wait
+  xcrun stapler staple "$bundle"
+  spctl --assess --type execute --verbose "$bundle"
+fi
 # Swap the finished bundle into place. An interrupted build leaves the previous app intact.
 /usr/bin/python3 - "$bundle" "$destination" <<'PYTHON'
 import ctypes
